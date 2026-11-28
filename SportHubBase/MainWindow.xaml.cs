@@ -14,6 +14,7 @@ namespace SportHubBase
     public partial class MainWindow : Window
     {
         private readonly IStorage _storage;
+        private readonly Dictionary<Guid, TournamentWindow> _tournamentWindows = new Dictionary<Guid, TournamentWindow>();
         private void CreateBackup_Click(object sender, RoutedEventArgs e)
         {
             var dialog = new Microsoft.Win32.SaveFileDialog { Filter = "Резервная копия SportHub (*.db)|*.db", FileName = "SportHub-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".db" };
@@ -184,12 +185,31 @@ namespace SportHubBase
         {
             if (sender is FrameworkElement element && element.Tag is Guid tournamentId)
             {
+                if (_tournamentWindows.TryGetValue(tournamentId, out var existingWindow))
+                {
+                    if (existingWindow.WindowState == WindowState.Minimized)
+                        SystemCommands.RestoreWindow(existingWindow);
+                    existingWindow.Activate();
+                    existingWindow.Focus();
+                    return;
+                }
+
                 var tournamentWindow = new TournamentWindow(tournamentId);
+                _tournamentWindows.Add(tournamentId, tournamentWindow);
                 tournamentWindow.Closed += (s, args) =>
                 {
+                    _tournamentWindows.Remove(tournamentId);
                     LoadTournamentsFromDatabase();
                 };
-                tournamentWindow.Show();
+                try
+                {
+                    tournamentWindow.Show();
+                }
+                catch
+                {
+                    _tournamentWindows.Remove(tournamentId);
+                    throw;
+                }
             }
         }
 
