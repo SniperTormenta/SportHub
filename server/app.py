@@ -43,6 +43,12 @@ def init_db():
             actor TEXT NOT NULL, saved_at TIMESTAMPTZ NOT NULL DEFAULT now());
         CREATE TABLE IF NOT EXISTS login_limits (
             key TEXT PRIMARY KEY, attempts INTEGER NOT NULL, reset_at TIMESTAMPTZ NOT NULL);
+        ALTER TABLE accounts ADD COLUMN IF NOT EXISTS can_create BOOLEAN NOT NULL DEFAULT FALSE;
+        CREATE TABLE IF NOT EXISTS tournament_access (
+            login TEXT NOT NULL REFERENCES accounts(login) ON DELETE CASCADE,
+            tournament_id UUID NOT NULL REFERENCES tournaments(id),
+            role TEXT NOT NULL CHECK (role IN ('owner','editor')),
+            PRIMARY KEY(login,tournament_id));
         """)
 
 
@@ -128,9 +134,13 @@ def token_hash(request):
 
 
 def identity(db, request, tournament_id):
-    row = db.execute("""SELECT a.* FROM sessions s JOIN accounts a USING(login)
-        WHERE s.token_hash=%s AND s.expires_at>now() AND a.tournament_id=%s""",
-        (token_hash(request), tournament_id)).fetchone()
+    row = db.execute("""SELECT a.login, CASE WHEN a.role='owner' THEN 'owner'
+        WHEN a.tournament_id=%s THEN a.role ELSE x.role END AS role
+        FROM sessions s JOIN accounts a USING(login)
+        LEFT JOIN tournament_access x ON x.login=a.login AND x.tournament_id=%s
+        WHERE s.token_hash=%s AND s.expires_at>now()
+        AND (a.role='owner' OR a.tournament_id=%s OR x.login IS NOT NULL)""",
+        (tournament_id, tournament_id, token_hash(request), tournament_id)).fetchone()
     if not row:
         raise HTTPException(401, 'Войдите как организатор. Сессия могла истечь.')
     return row
@@ -210,18 +220,90 @@ async def login(tournament_id: str, request: Request):
     if counts[0] > 40 or counts[1] > 10:
         raise HTTPException(429, 'Слишком много попыток. Повторите через 10 минут.')
     with connect() as db:
-        row = get_row(db, tournament_id)
-        account = db.execute('SELECT * FROM accounts WHERE login=%s AND tournament_id=%s', (login_name, row['id'])).fetchone()
+        if tournament_id is not None:
+            get_row(db, tournament_id)
+        account = db.execute('SELECT * FROM accounts WHERE login=%s', (login_name,)).fetchone()
         stored = account['password_hash'] if account else password_hash('invalid-account', '0'*32)
         valid = verify_password(password, stored)
         if not account or not valid:
             raise HTTPException(401, 'Неверный логин или пароль.')
+        if tournament_id is None:
+            if account['role'] != 'owner' and not account['can_create']:
+                raise HTTPException(403, 'Создание турниров не разрешено администратором.')
+        elif account['role'] != 'owner' and str(account['tournament_id']) != tournament_id:
+            if not db.execute('SELECT 1 FROM tournament_access WHERE login=%s AND tournament_id=%s',
+                              (login_name, tournament_id)).fetchone():
+                raise HTTPException(403, 'Нет доступа к этому турниру.')
         db.execute('DELETE FROM sessions WHERE expires_at<now()')
         db.execute('DELETE FROM login_limits WHERE key=%s', (keys[1],))
         token = secrets.token_urlsafe(32)
         db.execute("INSERT INTO sessions VALUES (%s,%s,CASE WHEN %s THEN 'infinity'::timestamptz ELSE now()+interval '8 hours' END)",
                    (hashlib.sha256(token.encode()).hexdigest(), login_name, remember))
     return {'token': token, 'expiresIn': None if remember else 28800, 'role': account['role']}
+
+
+@app.post('/sporthub/api/session')
+async def creator_login(request: Request):
+    return await login(None, request)
+
+
+@app.post('/sporthub/api/tournaments')
+async def create_tournament(request: Request):
+    body = await object_body(request)
+    document, exported = body.get('document'), body.get('export')
+    identifier = validate(document)
+    if validate(exported) != identifier or not isinstance(exported.get('standings'), list) or not isinstance(exported.get('statistics'), dict):
+        raise HTTPException(422, 'Нужен полный экспорт того же турнира.')
+    with connect() as db:
+        account = db.execute('''SELECT a.* FROM sessions s JOIN accounts a USING(login)
+            WHERE s.token_hash=%s AND s.expires_at>now()''', (token_hash(request),)).fetchone()
+        if not account:
+            raise HTTPException(401, 'Войдите в серверную учётную запись.')
+        if account['role'] != 'owner' and not account['can_create']:
+            raise HTTPException(403, 'Создание турниров не разрешено.')
+        document = dict(clean(document), revision=0)
+        exported = dict(clean(exported), revision=0, isPublic=document.get('isPublic', True))
+        created = db.execute('''INSERT INTO tournaments(id,document,export) VALUES (%s,%s,%s)
+            ON CONFLICT(id) DO NOTHING RETURNING id''', (identifier, Jsonb(document), Jsonb(exported))).fetchone()
+        if not created:
+            raise HTTPException(409, 'Турнир с таким ID уже существует.')
+        # Назначенный организатор получает права владельца только созданного им турнира.
+        db.execute('INSERT INTO tournament_access VALUES (%s,%s,%s)', (account['login'], identifier, 'owner'))
+    return {'revision': 0}
+
+
+def site_authorized(request):
+    expected = os.environ.get('SPORTHUB_SITE_TOKEN', '')
+    supplied = request.headers.get('X-SportHub-Site-Token', '')
+    if not expected or not hmac.compare_digest(expected, supplied):
+        raise HTTPException(401, 'Нет доступа к интеграции сайта.')
+
+
+@app.get('/sporthub/api/internal/tournaments')
+def site_tournaments(request: Request):
+    site_authorized(request)
+    with connect() as db:
+        rows = db.execute('''SELECT id, revision, document->>'name' AS name, document->>'type' AS type,
+            document->>'startDate' AS start_date FROM tournaments
+            WHERE NOT deleted AND document->'isPublic'='true'::jsonb ORDER BY updated_at DESC''').fetchall()
+    return [{'id': str(r['id']), 'name': r['name'], 'type': r['type'], 'startDate': r['start_date'], 'revision': r['revision']} for r in rows]
+
+
+@app.post('/sporthub/api/internal/exports')
+async def linked_exports(request: Request):
+    site_authorized(request)
+    body = await object_body(request)
+    ids = body.get('ids')
+    if not isinstance(ids, list) or len(ids)>100:
+        raise HTTPException(422, 'Укажите до 100 ID турниров.')
+    try:
+        ids = [uuid.UUID(i) for i in ids]
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(422, 'Некорректный ID турнира.')
+    with connect() as db:
+        rows = db.execute("""SELECT id, revision, export FROM tournaments WHERE id=ANY(%s)
+            AND NOT deleted AND document->'isPublic'='true'::jsonb""", (ids,)).fetchall()
+    return {str(r['id']): dict(clean(r['export']), revision=r['revision']) for r in rows}
 
 
 @app.get('/sporthub/api/tournaments/{tournament_id}/session')

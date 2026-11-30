@@ -130,6 +130,20 @@ namespace SportHubBase.Services
             }
         }
 
+        public void CreateHttpTournament(Tournament tournament, string login, string password)
+        {
+            _http.CreateTournament(tournament, login, password);
+            tournament.IsRemote = true;
+            tournament.IsOfflineCache = false;
+            tournament.IsOrganizerRemembered = false;
+            try { _sqlite.CacheTournament(tournament); }
+            catch (Exception ex)
+            {
+                ErrorLog.Write("Кэш созданного серверного турнира", ex);
+                throw new InvalidOperationException("Турнир создан на сервере, но локальный кэш не сохранён. Добавьте его через «Добавить с сервера».", ex);
+            }
+        }
+
         public void UpdateTournament(Tournament tournament)
         {
             if (tournament == null) throw new ArgumentNullException(nameof(tournament));

@@ -172,7 +172,7 @@ namespace SportHubBase
 
                 if (string.IsNullOrWhiteSpace(serverAddress))
                 {
-                    MessageBox.Show("Укажите адрес SQL Server для публикации удалённого турнира.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show("Укажите адрес сервера для публикации удалённого турнира.", "Ошибка", MessageBoxButton.OK, MessageBoxImage.Error);
                     return;
                 }
 
@@ -182,7 +182,7 @@ namespace SportHubBase
                     return;
                 }
 
-                organizerPasswordHash = PasswordHasher.HashPassword(organizerPassword);
+                organizerPasswordHash = HttpTournamentStorageService.IsHttp(serverAddress) ? null : PasswordHasher.HashPassword(organizerPassword);
                 DatabaseConfig.SqlServerAddress = serverAddress;
             }
 
@@ -218,7 +218,9 @@ namespace SportHubBase
             try
             {
                 var storage = App.Container.GetInstance<IStorage>();
-                storage.CreateTournament(tournament);
+                if (isRemote && HttpTournamentStorageService.IsHttp(serverAddress))
+                    ((DynamicStorageService)storage).CreateHttpTournament(tournament, organizerLogin, OrganizerPasswordBox.Password);
+                else storage.CreateTournament(tournament);
 
                 DialogResult = true;
                 Close();

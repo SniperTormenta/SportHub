@@ -149,7 +149,7 @@
                     <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,28">
                         <StackPanel>
                             <CheckBox x:Name="IsRemoteCheckBox"
-                                      Content="🌐 Опубликовать турнир на удалённом сервере (MS SQL Server)"
+                                      Content="🌐 Создать турнир на сервере"
                                       FontSize="14"
                                       FontWeight="SemiBold"
                                       Foreground="#0F172A"
@@ -163,9 +163,9 @@
 
                             <StackPanel x:Name="RemoteSettingsPanel" Visibility="Collapsed" Margin="0,16,0,0">
                                 <StackPanel Margin="0,0,0,12">
-                                    <TextBlock Text="Адрес SQL Server *" FontWeight="SemiBold" FontSize="13" Foreground="#334155"/>
+                                    <TextBlock Text="Адрес сервера *" FontWeight="SemiBold" FontSize="13" Foreground="#334155"/>
                                     <TextBox x:Name="ServerAddressTextBox" Text="localhost" Height="36" Margin="0,6,0,0" Padding="10,0" VerticalContentAlignment="Center"/>
-                                    <TextBlock Text="Например: localhost, .\SQLEXPRESS или IP-адрес сервера" Foreground="#94A3B8" FontSize="11" Margin="0,4,0,0"/>
+                                    <TextBlock Text="Для PostgreSQL — выданный HTTPS-адрес API. Введите существующую серверную учётную запись с правом создания турниров." TextWrapping="Wrap" Foreground="#94A3B8" FontSize="11" Margin="0,4,0,0"/>
                                 </StackPanel>
 
                                 <Grid>

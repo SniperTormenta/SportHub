@@ -17,10 +17,12 @@ BASE = 'http://127.0.0.1:18001/sporthub/api'
 PASSWORD = 'test-password-for-isolated-db'
 
 
-def call(path, method='GET', body=None, token=None):
+def call(path, method='GET', body=None, token=None, site_token=None):
     headers = {'Content-Type': 'application/json'}
     if token:
         headers['Authorization'] = 'Bearer ' + token
+    if site_token:
+        headers['X-SportHub-Site-Token'] = site_token
     request = urllib.request.Request(BASE + path, data=json.dumps(body).encode() if body is not None else None,
                                      headers=headers, method=method)
     try:
@@ -37,6 +39,7 @@ class ServerTests(unittest.TestCase):
         if not os.environ.get('PGDATABASE', '').startswith('sporthub_test_'):
             raise RuntimeError('Проверки разрешены только в sporthub_test_*')
         init_db()
+        os.environ['SPORTHUB_SITE_TOKEN'] = uuid.uuid4().hex
         cls.process = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', '18001'],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(100):
@@ -62,7 +65,7 @@ class ServerTests(unittest.TestCase):
             db.execute('INSERT INTO tournaments(id,document,export) VALUES (%s,%s,%s)',
                        (self.id, Jsonb(self.doc), Jsonb(self.doc)))
             for role in ['owner', 'editor']:
-                db.execute('INSERT INTO accounts VALUES (%s,%s,%s,%s)', (role, password_hash(PASSWORD), self.id, role))
+                db.execute('INSERT INTO accounts(login,password_hash,tournament_id,role) VALUES (%s,%s,%s,%s)', (role, password_hash(PASSWORD), self.id, role))
         self.path = '/tournaments/' + self.id
 
     def login(self, role='editor'):
@@ -156,6 +159,45 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(call(self.path + '/session', token=token)[0], 401)
         self.assertEqual(call(self.path, 'PUT', self.payload(), token)[0], 401)
         self.assertEqual(call(self.path + '/session', 'POST', {'login': 'editor', 'password': PASSWORD, 'remember': 'true'})[0], 422)
+
+    def test_creation_permissions_and_scope(self):
+        payload = self.payload()
+        new_id = str(uuid.uuid4())
+        for value in payload.values():
+            value['id'] = new_id
+        self.assertEqual(call('/tournaments', 'POST', payload)[0], 401)
+        self.assertEqual(call('/session', 'POST', {'login': 'editor', 'password': PASSWORD})[0], 403)
+        editor_token = self.login()
+        self.assertEqual(call('/tournaments', 'POST', payload, editor_token)[0], 403)
+        with connect() as db:
+            db.execute("UPDATE accounts SET can_create=TRUE WHERE login='editor'")
+        status, session = call('/session', 'POST', {'login': 'editor', 'password': PASSWORD})
+        self.assertEqual(status, 200)
+        self.assertEqual(call('/tournaments', 'POST', payload, session['token'])[0], 200)
+        self.assertEqual(call('/tournaments', 'POST', payload, session['token'])[0], 409)
+        self.assertEqual(call('/tournaments/' + new_id + '/session', token=session['token']), (200, {'role': 'owner'}))
+        other = str(uuid.uuid4())
+        for value in payload.values():
+            value['id'] = other
+        with connect() as db:
+            db.execute('INSERT INTO tournaments(id,document,export) VALUES (%s,%s,%s)',
+                       (other, Jsonb(payload['document']), Jsonb(payload['export'])))
+        self.assertEqual(call('/tournaments/' + other + '/session', token=session['token'])[0], 401)
+        owner = self.login('owner')
+        self.assertEqual(call('/tournaments/' + other + '/session', token=owner)[0], 200)
+
+    def test_internal_api_requires_service_secret(self):
+        self.assertEqual(call('/internal/tournaments')[0], 401)
+        self.assertEqual(call('/internal/exports', 'POST', {'ids': [self.id]})[0], 401)
+        secret = os.environ['SPORTHUB_SITE_TOKEN']
+        self.assertEqual(call('/internal/tournaments', site_token=secret)[1][0]['id'], self.id)
+        response = call('/internal/exports', 'POST', {'ids': [self.id]}, site_token=secret)
+        self.assertEqual(response[0], 200)
+        self.assertIn(self.id, response[1])
+        self.assertNotIn('organizerPasswordHash', json.dumps(response[1]))
+        with connect() as db:
+            db.execute("UPDATE tournaments SET document=jsonb_set(document,'{isPublic}','false')")
+        self.assertEqual(call('/internal/exports', 'POST', {'ids': [self.id]}, site_token=secret)[1], {})
 
 
 if __name__ == '__main__':

@@ -159,6 +159,35 @@ namespace SportHubBase.Services
 
         public void UpdateTournament(Tournament tournament)
         {
+            var reply = Send(tournament.ServerAddress, "/tournaments/" + tournament.Id, HttpMethod.Put,
+                BuildPayload(tournament), tournament.Id);
+            tournament.Revision = (long)reply["revision"];
+        }
+
+        public void CreateTournament(Tournament tournament, string login, string password)
+        {
+            var reply = Send(tournament.ServerAddress, "/session", HttpMethod.Post, new { login, password, remember = true });
+            var key = Key(tournament.ServerAddress, tournament.Id);
+            _tokens[key] = (string)reply["token"];
+            try
+            {
+                // Проверяем защищённое хранение до создания, чтобы ошибка профиля не оставила неожиданный турнир.
+                Remember(key, _tokens[key]);
+                var created = Send(tournament.ServerAddress, "/tournaments", HttpMethod.Post, BuildPayload(tournament), tournament.Id);
+                tournament.Revision = (long)created["revision"];
+                _checkedSessions.Add(key);
+                tournament.OrganizerPasswordHash = null;
+                tournament.OrganizerLogin = null;
+            }
+            catch
+            {
+                try { Lock(tournament); } catch (Exception ex) { ErrorLog.Write("Отзыв сессии создания", ex); }
+                throw;
+            }
+        }
+
+        private static object BuildPayload(Tournament tournament)
+        {
             var statisticsFactory = new StatisticsCalculatorFactory();
             var resultsFactory = new ResultsProviderFactory(new TiebreakerCalculator(statisticsFactory), new PlayedMatchesService());
             var matches = new ObservableCollection<Match>(tournament.Matches);
@@ -166,10 +195,7 @@ namespace SportHubBase.Services
             var rows = (results as RoundRobinResultsData)?.Rows ?? Enumerable.Empty<ResultRow>();
             var statistics = statisticsFactory.GetCalculator(tournament.SportType).Calculate(tournament, matches, rows);
             var export = new TournamentJsonExportService().BuildExportModel(tournament, results, statistics);
-            // Версия меняется только после подтверждённой серверной транзакции.
-            var reply = Send(tournament.ServerAddress, "/tournaments/" + tournament.Id, HttpMethod.Put,
-                new { document = tournament, export }, tournament.Id);
-            tournament.Revision = (long)reply["revision"];
+            return new { document = tournament, export };
         }
 
         public void DeleteTournament(Tournament tournament) => Send(tournament.ServerAddress,

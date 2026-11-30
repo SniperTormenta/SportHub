@@ -93,6 +93,17 @@ internal static class Program
         Check(first.Teams.Count == 11 && first.Matches.Count == 55);
         Check(first.OrganizerPasswordHash == null);
         Throws<InvalidOperationException>(() => http.UpdateTournament(first));
+        var created = Tournament(2);
+        created.Name = "Создание через HTTPS — тест";
+        created.ServerAddress = address;
+        created.IsRemote = true;
+        http.CreateTournament(created, Environment.GetEnvironmentVariable("SPORTHUB_TEST_LOGIN"), Environment.GetEnvironmentVariable("SPORTHUB_TEST_PASSWORD"));
+        Check(created.Revision == 0 && http.IsUnlocked(created));
+        Check(new HttpTournamentStorageService().IsUnlocked(created));
+        var loadedCreated = http.GetTournamentById(created.Id, address);
+        Check(loadedCreated.Teams.Count == 2 && loadedCreated.Name == created.Name);
+        http.DeleteTournament(created);
+        http.Lock(created);
         http.Unlock(first, Environment.GetEnvironmentVariable("SPORTHUB_TEST_LOGIN"), Environment.GetEnvironmentVariable("SPORTHUB_TEST_PASSWORD"), true);
         Check(http.IsUnlocked(first));
         var restarted = new HttpTournamentStorageService();
