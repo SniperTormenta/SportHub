@@ -71,7 +71,7 @@
                             Style="{StaticResource DefaultModernButton}" Height="42" Padding="20,0"
                             Click="SearchServerButton_Click"/>
                 </Grid>
-                <TextBlock Text="Поддерживается SQL Server с базой SportHub. Адрес и параметры доступа уточните у администратора."
+                <TextBlock Text="Для PostgreSQL укажите выданный HTTPS-адрес API. SQL Server также поддерживается. Для просмотра пароль не нужен; для изменений войдите как организатор в окне турнира."
                            FontSize="12" Foreground="#64748B" Margin="0,10,0,0" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>

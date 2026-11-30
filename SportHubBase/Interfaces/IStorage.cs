@@ -6,7 +6,7 @@ using System.Collections.Generic;
 namespace SportHubBase.Interfaces
 {
     /// <summary>
-    /// Контракт хранилища данных. В приложении используется маршрутизация между SQLite и SQL Server.
+    /// Контракт хранилища: SQLite, HTTPS API PostgreSQL и прежний SQL Server.
     /// Операции синхронные и могут выполнять сетевой ввод-вывод. Сохранение турнира проверяет его Revision.
     /// </summary>
     public interface IStorage

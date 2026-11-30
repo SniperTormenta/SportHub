@@ -55,6 +55,9 @@ internal static class Program
             Run("GitHub: версии тегов и выбор архива", UpdateVersions);
             Run("GitHub: отсутствие архива и отклонение посторонней ссылки", UpdateLinks);
             Run("GitHub: черновики и предварительные релизы", UpdateUnpublished);
+            Run("HTTPS: адрес без реквизитов и запрет открытого HTTP", HttpAddress);
+            if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SPORTHUB_TEST_API")))
+                Run("HTTPS/PostgreSQL: чтение, вход, сохранение, конфликт и выход", HttpIntegration);
             if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SPORTHUB_TEST_SQL_SERVER")))
                 Run("SQL Server: схема, конфликт, откат и идентификаторы", SqlServer);
             else Console.WriteLine("SKIP: SQL Server — не задан SPORTHUB_TEST_SQL_SERVER.");
@@ -72,6 +75,40 @@ internal static class Program
         }
     }
     private static void Run(string name, Action test) { test(); _passed++; Console.WriteLine("OK: " + name); }
+    private static void HttpAddress()
+    {
+        Check(HttpTournamentStorageService.NormalizeAddress("https://example.org/sporthub/api/") == "https://example.org/sporthub/api");
+        foreach (var address in new[] { "http://example.org", "https://user:password@example.org", "https://example.org?token=secret", "https://example.org/#secret", "not-a-url" })
+            Throws<InvalidOperationException>(() => HttpTournamentStorageService.NormalizeAddress(address));
+    }
+    private static void HttpIntegration()
+    {
+        var address = Environment.GetEnvironmentVariable("SPORTHUB_TEST_API");
+        var id = Guid.Parse(Environment.GetEnvironmentVariable("SPORTHUB_TEST_TOURNAMENT"));
+        var http = new HttpTournamentStorageService();
+        Check(http.GetRemoteTournamentsList(address).Any(t => t.Id == id));
+        var first = http.GetTournamentById(id, address);
+        var stale = http.GetTournamentById(id, address);
+        first.ServerAddress = stale.ServerAddress = address;
+        Check(first.Teams.Count == 11 && first.Matches.Count == 55);
+        Check(first.OrganizerPasswordHash == null);
+        Throws<InvalidOperationException>(() => http.UpdateTournament(first));
+        http.Unlock(first, Environment.GetEnvironmentVariable("SPORTHUB_TEST_LOGIN"), Environment.GetEnvironmentVariable("SPORTHUB_TEST_PASSWORD"), true);
+        Check(http.IsUnlocked(first));
+        var restarted = new HttpTournamentStorageService();
+        Check(restarted.IsUnlocked(first));
+        var revision = first.Revision;
+        first.Name += " — интеграционная проверка";
+        http.UpdateTournament(first);
+        Check(first.Revision == revision + 1);
+        var saved = http.GetTournamentById(id, address);
+        Check(saved.Name == first.Name && saved.Matches.Count == 55 && saved.Teams.Count == 11);
+        Check(saved.Matches.Select(m => m.Id).SequenceEqual(first.Matches.Select(m => m.Id)));
+        Throws<StorageConflictException>(() => http.UpdateTournament(stale));
+        restarted.Lock(first);
+        Check(!new HttpTournamentStorageService().IsUnlocked(first));
+        Throws<InvalidOperationException>(() => http.UpdateTournament(first));
+    }
     private static void Check(bool condition) { if (!condition) throw new Exception("Проверка не пройдена."); }
     private static void Throws<T>(Action action) where T : Exception
     {

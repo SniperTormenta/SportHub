@@ -8,12 +8,13 @@ namespace SportHubBase.Services
 {
     /// <summary>
     /// Координирует работу между локальной базой SQLite (локальные турниры + оффлайн-кэш)
-    /// и удалёнными серверами MS SQL Server (для подключенных/опубликованных турниров).
+    /// и удалёнными HTTPS API PostgreSQL / MS SQL Server.
     /// </summary>
     public class DynamicStorageService : IStorage
     {
         private readonly SqliteStorageService _sqlite;
         private readonly SqlServerStorageService _sqlServer;
+        private readonly HttpTournamentStorageService _http = new HttpTournamentStorageService();
         private readonly HashSet<Guid> _sessionUnlockedIds = new HashSet<Guid>();
 
         public DynamicStorageService(SqliteStorageService sqlite, SqlServerStorageService sqlServer)
@@ -33,7 +34,7 @@ namespace SportHubBase.Services
                 {
                     try
                     {
-                        var remote = _sqlServer.GetTournamentById(t.Id, t.ServerAddress);
+                        var remote = LoadRemote(t.Id, t.ServerAddress);
                         if (remote != null)
                         {
                             remote.IsRemote = true;
@@ -73,7 +74,7 @@ namespace SportHubBase.Services
             {
                 try
                 {
-                    var remote = _sqlServer.GetTournamentById(local.Id, local.ServerAddress);
+                    var remote = LoadRemote(local.Id, local.ServerAddress);
                     if (remote != null)
                     {
                         remote.IsRemote = true;
@@ -114,6 +115,8 @@ namespace SportHubBase.Services
 
             if (tournament.IsRemote)
             {
+                if (HttpTournamentStorageService.IsHttp(tournament.ServerAddress))
+                    throw new InvalidOperationException("Новый серверный турнир добавляет администратор через импорт JSON. Укажите выданный HTTPS-адрес в «Добавить с сервера».");
                 _sqlServer.CreateTournament(tournament);
                 tournament.IsOrganizerRemembered = true;
                 tournament.IsOfflineCache = false;
@@ -135,7 +138,8 @@ namespace SportHubBase.Services
             {
                 if (!IsTournamentEditable(tournament))
                     throw new InvalidOperationException("Турнир доступен только для чтения. Проверьте соединение и права организатора.");
-                _sqlServer.UpdateTournament(tournament);
+                if (HttpTournamentStorageService.IsHttp(tournament.ServerAddress)) _http.UpdateTournament(tournament);
+                else _sqlServer.UpdateTournament(tournament);
                 tournament.IsOfflineCache = false;
                 try { _sqlite.CacheTournament(tournament); }
                 catch (Exception ex)
@@ -166,7 +170,8 @@ namespace SportHubBase.Services
             {
                 try
                 {
-                    _sqlServer.DeleteTournament(tournamentId, local.ServerAddress, tournament.Revision);
+                    if (HttpTournamentStorageService.IsHttp(local.ServerAddress)) _http.DeleteTournament(tournament);
+                    else _sqlServer.DeleteTournament(tournamentId, local.ServerAddress, tournament.Revision);
                 }
                 catch (StorageConflictException) { throw; }
                 catch (Exception ex)
@@ -189,12 +194,16 @@ namespace SportHubBase.Services
 
         public List<Tournament> GetRemoteTournamentsList(string serverAddress)
         {
+            if (HttpTournamentStorageService.IsHttp(serverAddress)) return _http.GetRemoteTournamentsList(serverAddress);
             return _sqlServer.GetRemoteTournamentsList(serverAddress);
         }
 
+        private Tournament LoadRemote(Guid id, string address) => HttpTournamentStorageService.IsHttp(address)
+            ? _http.GetTournamentById(id, address) : _sqlServer.GetTournamentById(id, address);
+
         public Tournament ConnectRemoteTournament(Guid tournamentId, string serverAddress)
         {
-            var remote = _sqlServer.GetTournamentById(tournamentId, serverAddress);
+            var remote = LoadRemote(tournamentId, serverAddress);
             if (remote == null)
                 throw new InvalidOperationException("Турнир не найден на указанном сервере.");
 
@@ -226,7 +235,7 @@ namespace SportHubBase.Services
 
             try
             {
-                var remote = _sqlServer.GetTournamentById(tournamentId, local.ServerAddress);
+                var remote = LoadRemote(tournamentId, local.ServerAddress);
                 if (remote != null)
                 {
                     remote.IsRemote = true;
@@ -255,6 +264,8 @@ namespace SportHubBase.Services
             if (!tournament.IsRemote) return true;
             if (tournament.IsOfflineCache) return false;
 
+            if (HttpTournamentStorageService.IsHttp(tournament.ServerAddress)) return _http.IsUnlocked(tournament);
+
             return tournament.IsOrganizerRemembered || _sessionUnlockedIds.Contains(tournament.Id);
         }
 
@@ -271,6 +282,23 @@ namespace SportHubBase.Services
             {
                 errorMessage = "Введите логин и пароль организатора.";
                 return false;
+            }
+
+            if (HttpTournamentStorageService.IsHttp(tournament.ServerAddress))
+            {
+                try
+                {
+                    _http.Unlock(tournament, login.Trim(), password, rememberMe);
+                    // Локальный флаг не является подтверждением серверных прав.
+                    tournament.IsOrganizerRemembered = false;
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    ErrorLog.Write("Вход на сервер SportHub", ex);
+                    errorMessage = ErrorLog.UserMessage(ex);
+                    return false;
+                }
             }
 
             // Если у удалённого турнира заданы учётные данные организатора — проверяем их
@@ -301,6 +329,7 @@ namespace SportHubBase.Services
         public void LockTournament(Tournament tournament)
         {
             if (tournament == null) return;
+            if (HttpTournamentStorageService.IsHttp(tournament.ServerAddress)) _http.Lock(tournament);
             _sessionUnlockedIds.Remove(tournament.Id);
             tournament.IsOrganizerRemembered = false;
             _sqlite.SetOrganizerRemembered(tournament.Id, false);
@@ -355,7 +384,9 @@ namespace SportHubBase.Services
         {
             var list = rows.ToList();
             var local = _sqlite.GetTournamentById(tournamentId);
-            if (local != null && local.IsRemote) _sqlServer.SaveStandings(tournamentId, list, local.ServerAddress);
+            // HTTPS сохраняет таблицу и статистику атомарно вместе с моделью турнира.
+            if (local != null && local.IsRemote && !HttpTournamentStorageService.IsHttp(local.ServerAddress))
+                _sqlServer.SaveStandings(tournamentId, list, local.ServerAddress);
             _sqlite.SaveStandings(tournamentId, list);
         }
     }
