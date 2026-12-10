@@ -119,6 +119,7 @@
 
                 <Button Grid.Column="3" Margin="16,0,0,0"
                         Content="Обновить список"
+                        ToolTip="Перечитать сохранённый список. Данные сервера обновляются при открытии или синхронизации турнира."
                         Style="{StaticResource DefaultModernButton}"
                         Padding="16,8"
                         Click="RefreshButton_Click"/>

@@ -9,6 +9,7 @@ namespace SportHubBase.ViewModels
     /// Содержит рассчитанную статистику для отображения.
     public class TournamentStatistics : INotifyPropertyChanged
     {
+        public bool IsSupported => string.Equals(SportType, "Волейбол", System.StringComparison.OrdinalIgnoreCase);
         private string _sportType;
         public string SportType
         {
@@ -23,7 +24,7 @@ namespace SportHubBase.ViewModels
         public int FiveSetMatches { get; set; } // Количество пятисетовок (3:2 или 2:3)
         public string MostProductiveMatch { get; set; } = "—"; // Самый результативный матч
         public int TechnicalDefeatsCount { get; set; } // Количество технических поражений
-        public double AvgGoals { get; set; } // Средняя разыгровка мячей
+        public double AvgGoals { get; set; } // Средняя сумма мячей обеих команд в сыгранных матчах с известным TotalScore, без технических поражений.
 
         // --- Лидер ---
         public string LeaderName { get; set; } = "—";

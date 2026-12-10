@@ -36,11 +36,13 @@ internal static class Program
             Run("SQLite: совместимость старой схемы", Migration);
             Run("SQLite: резервная копия и восстановление", Backup);
             Run("Кэш: серверная версия сохраняется без локального инкремента", Cache);
+            Run("Главное окно: список из кэша без сетевых подключений", CachedTournamentList);
             Run("Операции: неудачный импорт восстанавливает модель", ImportRollback);
             Run("Экспорт: идентификаторы участников и отсутствие реквизитов", Export);
             Run("Восстановление: отложенное применение копии", Restore);
             Run("Плей-офф: числовой счёт и продвижение победителя", Bracket);
             Run("Волейбол: FIVB, победа 3:2 и 3:0", Volleyball);
+            Run("Статистика: сыгранные матчи, BYE, среднее, MVP и форма", VolleyballStatistics);
             Run("Удаление: устаревшая версия не удаляет турнир", DeleteConflict);
             Run("Кэш: ошибка удалённого удаления сохраняет локальную копию", FailedRemoteDelete);
             Run("Восстановление: посторонняя база отклоняется", InvalidBackup);
@@ -347,6 +349,80 @@ internal static class Program
         Throws<StorageConflictException>(() => new TournamentOperationsService(store).Delete(stale));
         Check(store.GetTournamentById(t.Id).Name == "Новее");
     }
+    private static void CachedTournamentList()
+    {
+        var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        listener.Start();
+        try
+        {
+            var port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+            var sqlite = new SqliteStorageService(Database());
+            var local = Tournament();
+            sqlite.CreateTournament(local);
+            var remote = Tournament();
+            remote.IsRemote = true;
+            remote.IsOrganizerRemembered = true;
+            remote.ServerAddress = "https://127.0.0.1:" + port + "/sporthub/api";
+            remote.Revision = 42;
+            sqlite.CacheTournament(remote);
+            var sqlRemote = Tournament();
+            sqlRemote.IsRemote = true;
+            sqlRemote.ServerAddress = "Server=127.0.0.1," + port + ";Connect Timeout=1;";
+            sqlite.CacheTournament(sqlRemote);
+            var storage = new DynamicStorageService(sqlite, new SqlServerStorageService(new SqlServerDatabaseService()));
+
+            // Повторная загрузка соответствует обновлению списка после закрытия окна.
+            for (int i = 0; i < 2; i++)
+            {
+                var list = storage.LoadTournaments();
+                Check(list.Count == 3);
+                var cached = list.Single(t => t.Id == remote.Id);
+                Check(cached.IsOfflineCache && cached.Revision == 42);
+                Check(cached.Teams.Count == remote.Teams.Count && cached.Name == remote.Name);
+                Check(!storage.IsTournamentEditable(cached));
+                Throws<InvalidOperationException>(() => storage.UpdateTournament(cached));
+                Check(list.Single(t => t.Id == sqlRemote.Id).IsOfflineCache);
+                Check(!list.Single(t => t.Id == local.Id).IsOfflineCache);
+                Check(!listener.Pending());
+            }
+            Check(sqlite.GetTournamentById(remote.Id).Revision == 42);
+        }
+        finally { listener.Stop(); }
+    }
+    private static void VolleyballStatistics()
+    {
+        var t = Tournament(2);
+        t.Teams[0].Players.Add(new Player { Name = "Иван" });
+        t.Teams[1].Players.Add(new Player { Name = null });
+        var matches = new ObservableCollection<Match>();
+        foreach (var status in new[] { "Сыгран", "Сыгран", "Сыгран", "Не сыгран", "Техническое поражение", "Сыгран" })
+            matches.Add(new Match { Team1Id = t.Teams[0].Id, Team2Id = t.Teams[1].Id,
+                Team1 = "Старое название", Team2 = t.Teams[1].Name, Status = status,
+                MatchNumber = matches.Count + 1, SetsScore = "3 : 2", Mvp = " Иван " });
+        matches[0].TotalScore = "100:90";
+        matches[1].TotalScore = "-5:10";
+        matches[1].Mvp = "иван";
+        matches[2].SetsScore = null;
+        matches[2].Team1QuickScore = "2"; matches[2].Team2QuickScore = "3";
+        matches[2].Mvp = "—";
+        matches[3].TotalScore = "1000:1000";
+        matches[4].TotalScore = "75:0";
+        matches[4].SetsScore = "3:0";
+        matches[5].IsBye = true; matches[5].Team2 = "BYE";
+        matches[5].TotalScore = "75:0";
+        var rows = new[] { new ResultRow { TeamName = t.Teams[0].Name, Place = 1, Points = 7, Wins = 3 } };
+        var calculator = new VolleyballStatisticsCalculator();
+        var stats = calculator.Calculate(t, matches, rows);
+        Check(stats.TotalMatches == 5 && stats.PlayedMatches == 4 && stats.RemainingMatches == 1);
+        Check(stats.TechnicalDefeatsCount == 1 && stats.FiveSetMatches == 3);
+        Check(stats.AvgGoals == 190 && stats.MostProductiveMatch.Contains("100:90"));
+        Check(stats.TopMvps.Count == 1 && stats.TopMvps[0].Count == 2 && stats.TopMvps[0].TeamName == t.Teams[0].Name);
+        Check(stats.LeaderForm == "W W L W" && stats.LastMatches.Count == 2);
+        Check(calculator.Calculate(t, new ObservableCollection<Match>(), new[] { new ResultRow { Place = 1, TeamName = "Без матчей" } }).LeaderName == "—");
+        matches[0].TotalScore = int.MaxValue + ":" + int.MaxValue;
+        Check(calculator.Calculate(t, matches, rows).AvgGoals == 4294967294d);
+        Check(!new FootballStatisticsCalculator().Calculate(t, matches, rows).IsSupported);
+    }
     private static void FailedRemoteDelete()
     {
         var sqlite = new SqliteStorageService(Database()); var t = Tournament();
@@ -484,9 +560,25 @@ internal static class Program
         var storage = SportHubBase.App.Container.GetInstance<SportHubBase.Interfaces.IStorage>();
         var t = Tournament(); storage.CreateTournament(t);
         Check(storage.GetTournamentById(t.Id).Name == t.Name);
+        application.InitializeComponent();
+        application.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
+        Run("Окно турнира: индикатор до обращения к хранилищу", TournamentLoading);
         SportHubBase.App.Container.Dispose();
     }
 
+    private static void TournamentLoading()
+    {
+        // Несуществующий ID: конструктор должен показать индикатор, не начинать синхронное чтение.
+        var window = new SportHubBase.TournamentWindow(Guid.NewGuid());
+        try
+        {
+            Check(window.DataContext == null);
+            Check(((System.Windows.FrameworkElement)window.FindName("LoadingPanel")).Visibility == System.Windows.Visibility.Visible);
+            Check(((System.Windows.FrameworkElement)window.FindName("TournamentContent")).Visibility == System.Windows.Visibility.Collapsed);
+            Check(((System.Windows.Controls.ProgressBar)window.FindName("LoadingProgress")).IsIndeterminate);
+        }
+        finally { window.Close(); }
+    }
     private static string ReleaseJson(string tag, string name = null, string url = null)
     {
         return new Newtonsoft.Json.Linq.JObject {

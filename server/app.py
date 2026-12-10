@@ -10,12 +10,14 @@ from contextlib import asynccontextmanager
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
 
 MAX_BODY = 20 * 1024 * 1024
 PRIVATE = {"organizerPasswordHash", "organizerLogin", "serverAddress", "isRemote",
            "isOrganizerRemembered", "inviteCode", "allowedUserIds"}
+PRIVATE = {key.casefold() for key in PRIVATE}
 
 
 def connect():
@@ -62,9 +64,13 @@ def verify_password(password, stored):
     return hmac.compare_digest(password_hash(password, stored.split(':')[0]), stored)
 
 
+# Одинаковая стоимость проверки существующего и неизвестного аккаунта.
+DUMMY_PASSWORD_HASH = password_hash('invalid-account', '0' * 32)
+
+
 def clean(value):
     if isinstance(value, dict):
-        return {k: clean(v) for k, v in value.items() if k not in PRIVATE}
+        return {k: clean(v) for k, v in value.items() if k.casefold() not in PRIVATE}
     if isinstance(value, list):
         return [clean(v) for v in value]
     return value
@@ -79,6 +85,8 @@ def validate(document):
         raise HTTPException(422, 'Некорректный ID турнира.')
     if not isinstance(document.get('name'), str) or not document['name'].strip():
         raise HTTPException(422, 'Укажите название турнира.')
+    if type(document.get('isPublic', True)) is not bool:
+        raise HTTPException(422, 'Параметр isPublic должен быть логическим.')
     for key, limit, id_key in [('teams', 500, 'id'), ('matches', 20000, 'Id')]:
         items = document.get(key)
         if not isinstance(items, list) or len(items) > limit:
@@ -94,9 +102,30 @@ def validate(document):
     return identifier
 
 
+def validate_payload(body):
+    document, exported = body.get('document'), body.get('export')
+    identifier = validate(document)
+    if validate(exported) != identifier:
+        raise HTTPException(422, 'ID документа и экспорта должны совпадать.')
+    # Экспорт клонирует часть полей модели; сравниваем устойчивые ID.
+    for key, id_key in [('teams', 'id'), ('matches', 'Id')]:
+        if [uuid.UUID(x[id_key]) for x in document[key]] != [uuid.UUID(x[id_key]) for x in exported[key]]:
+            raise HTTPException(422, 'Состав экспорта не соответствует документу.')
+    if not isinstance(exported.get('standings'), list) or not isinstance(exported.get('statistics'), dict):
+        raise HTTPException(422, 'Нужен полный экспорт таблицы и статистики.')
+    return identifier, document, exported
+
+
+def validate_revision(value):
+    # bool является подклассом int, но не версией. Значение должно помещаться в BIGINT.
+    if type(value) is not int or not 0 <= value < 9223372036854775807:
+        raise HTTPException(422, 'Нужна корректная версия турнира.')
+    return value
+
+
 @asynccontextmanager
 async def lifespan(app):
-    init_db()
+    await run_in_threadpool(init_db)
     yield
 
 
@@ -118,7 +147,7 @@ async def guard(request: Request, call_next):
     return response
 
 
-async def object_body(request):
+async def object_body(request: Request):
     try:
         value = await request.json()
     except (ValueError, UnicodeError):
@@ -135,12 +164,12 @@ def token_hash(request):
 
 def identity(db, request, tournament_id):
     row = db.execute("""SELECT a.login, CASE WHEN a.role='owner' THEN 'owner'
-        WHEN a.tournament_id=%s THEN a.role ELSE x.role END AS role
+        ELSE COALESCE(x.role, a.role) END AS role
         FROM sessions s JOIN accounts a USING(login)
         LEFT JOIN tournament_access x ON x.login=a.login AND x.tournament_id=%s
         WHERE s.token_hash=%s AND s.expires_at>now()
         AND (a.role='owner' OR a.tournament_id=%s OR x.login IS NOT NULL)""",
-        (tournament_id, tournament_id, token_hash(request), tournament_id)).fetchone()
+        (tournament_id, token_hash(request), tournament_id)).fetchone()
     if not row:
         raise HTTPException(401, 'Войдите как организатор. Сессия могла истечь.')
     return row
@@ -201,9 +230,11 @@ def export(tournament_id: str, request: Request):
 
 
 @app.post('/sporthub/api/tournaments/{tournament_id}/session')
-async def login(tournament_id: str, request: Request):
-    body = await object_body(request)
-    login_name = str(body.get('login', '')).strip().lower()[:150]
+def login(tournament_id: str, request: Request, body: dict = Depends(object_body)):
+    login_name = body.get('login', '')
+    if not isinstance(login_name, str) or not 1 <= len(login_name.strip()) <= 150:
+        raise HTTPException(422, 'Некорректный логин.')
+    login_name = login_name.strip().lower()
     password = body.get('password', '')
     remember = body.get('remember', False)
     if type(remember) is not bool:
@@ -221,39 +252,39 @@ async def login(tournament_id: str, request: Request):
         raise HTTPException(429, 'Слишком много попыток. Повторите через 10 минут.')
     with connect() as db:
         if tournament_id is not None:
-            get_row(db, tournament_id)
+            tournament_id = get_row(db, tournament_id)['id']
         account = db.execute('SELECT * FROM accounts WHERE login=%s', (login_name,)).fetchone()
-        stored = account['password_hash'] if account else password_hash('invalid-account', '0'*32)
+        stored = account['password_hash'] if account else DUMMY_PASSWORD_HASH
         valid = verify_password(password, stored)
         if not account or not valid:
             raise HTTPException(401, 'Неверный логин или пароль.')
         if tournament_id is None:
             if account['role'] != 'owner' and not account['can_create']:
                 raise HTTPException(403, 'Создание турниров не разрешено администратором.')
-        elif account['role'] != 'owner' and str(account['tournament_id']) != tournament_id:
-            if not db.execute('SELECT 1 FROM tournament_access WHERE login=%s AND tournament_id=%s',
-                              (login_name, tournament_id)).fetchone():
+        role = account['role']
+        if tournament_id is not None and role != 'owner':
+            access = db.execute('SELECT role FROM tournament_access WHERE login=%s AND tournament_id=%s',
+                                (login_name, tournament_id)).fetchone()
+            if access:
+                role = access['role']
+            elif account['tournament_id'] != tournament_id:
                 raise HTTPException(403, 'Нет доступа к этому турниру.')
         db.execute('DELETE FROM sessions WHERE expires_at<now()')
         db.execute('DELETE FROM login_limits WHERE key=%s', (keys[1],))
         token = secrets.token_urlsafe(32)
         db.execute("INSERT INTO sessions VALUES (%s,%s,CASE WHEN %s THEN 'infinity'::timestamptz ELSE now()+interval '8 hours' END)",
                    (hashlib.sha256(token.encode()).hexdigest(), login_name, remember))
-    return {'token': token, 'expiresIn': None if remember else 28800, 'role': account['role']}
+    return {'token': token, 'expiresIn': None if remember else 28800, 'role': role}
 
 
 @app.post('/sporthub/api/session')
-async def creator_login(request: Request):
-    return await login(None, request)
+def creator_login(request: Request, body: dict = Depends(object_body)):
+    return login(None, request, body)
 
 
 @app.post('/sporthub/api/tournaments')
-async def create_tournament(request: Request):
-    body = await object_body(request)
-    document, exported = body.get('document'), body.get('export')
-    identifier = validate(document)
-    if validate(exported) != identifier or not isinstance(exported.get('standings'), list) or not isinstance(exported.get('statistics'), dict):
-        raise HTTPException(422, 'Нужен полный экспорт того же турнира.')
+def create_tournament(request: Request, body: dict = Depends(object_body)):
+    identifier, document, exported = validate_payload(body)
     with connect() as db:
         account = db.execute('''SELECT a.* FROM sessions s JOIN accounts a USING(login)
             WHERE s.token_hash=%s AND s.expires_at>now()''', (token_hash(request),)).fetchone()
@@ -261,8 +292,8 @@ async def create_tournament(request: Request):
             raise HTTPException(401, 'Войдите в серверную учётную запись.')
         if account['role'] != 'owner' and not account['can_create']:
             raise HTTPException(403, 'Создание турниров не разрешено.')
-        document = dict(clean(document), revision=0)
-        exported = dict(clean(exported), revision=0, isPublic=document.get('isPublic', True))
+        document = dict(clean(document), id=identifier, revision=0, isPublic=document.get('isPublic', True))
+        exported = dict(clean(exported), id=identifier, revision=0, isPublic=document['isPublic'])
         created = db.execute('''INSERT INTO tournaments(id,document,export) VALUES (%s,%s,%s)
             ON CONFLICT(id) DO NOTHING RETURNING id''', (identifier, Jsonb(document), Jsonb(exported))).fetchone()
         if not created:
@@ -290,9 +321,8 @@ def site_tournaments(request: Request):
 
 
 @app.post('/sporthub/api/internal/exports')
-async def linked_exports(request: Request):
+def linked_exports(request: Request, body: dict = Depends(object_body)):
     site_authorized(request)
-    body = await object_body(request)
     ids = body.get('ids')
     if not isinstance(ids, list) or len(ids)>100:
         raise HTTPException(422, 'Укажите до 100 ID турниров.')
@@ -322,22 +352,15 @@ def logout(tournament_id: str, request: Request):
 
 
 @app.put('/sporthub/api/tournaments/{tournament_id}')
-async def save(tournament_id: str, request: Request):
-    body = await object_body(request)
-    document, exported = body.get('document'), body.get('export')
-    identifier = validate(document)
-    if identifier != tournament_id or validate(exported) != identifier:
+def save(tournament_id: str, request: Request, body: dict = Depends(object_body)):
+    identifier, document, exported = validate_payload(body)
+    try:
+        path_id = str(uuid.UUID(tournament_id))
+    except ValueError:
+        raise HTTPException(404, 'Турнир не найден.')
+    if identifier != path_id:
         raise HTTPException(422, 'ID документа и экспорта должны совпадать.')
-    if document.get('teams') != exported.get('teams') or document.get('matches') != exported.get('matches'):
-        # Экспорт клонирует часть полей модели; проверяем устойчивые ID ниже.
-        for key, id_key in [('teams', 'id'), ('matches', 'Id')]:
-            if [x[id_key] for x in document[key]] != [x[id_key] for x in exported[key]]:
-                raise HTTPException(422, 'Состав экспорта не соответствует документу.')
-    if not isinstance(exported.get('standings'), list) or not isinstance(exported.get('statistics'), dict):
-        raise HTTPException(422, 'Нужен полный экспорт таблицы и статистики.')
-    revision = document.get('revision')
-    if type(revision) is not int or revision < 0:
-        raise HTTPException(422, 'Нужна версия турнира.')
+    revision = validate_revision(document.get('revision'))
     with connect() as db:
         account = identity(db, request, identifier)
         row = db.execute('SELECT * FROM tournaments WHERE id=%s AND NOT deleted FOR UPDATE', (identifier,)).fetchone()
@@ -349,8 +372,8 @@ async def save(tournament_id: str, request: Request):
             raise HTTPException(403, 'Публикацию меняет только владелец.')
         db.execute('INSERT INTO history(tournament_id,revision,document,export,actor) VALUES (%s,%s,%s,%s,%s)',
                    (identifier, revision, Jsonb(row['document']), Jsonb(row['export']), account['login']))
-        document = dict(clean(document), revision=revision+1)
-        exported = dict(clean(exported), revision=revision+1, isPublic=document.get('isPublic', True))
+        document = dict(clean(document), id=identifier, revision=revision+1, isPublic=document.get('isPublic', True))
+        exported = dict(clean(exported), id=identifier, revision=revision+1, isPublic=document['isPublic'])
         db.execute('UPDATE tournaments SET document=%s, export=%s, revision=revision+1, updated_at=now() WHERE id=%s',
                    (Jsonb(document), Jsonb(exported), identifier))
         db.execute('''DELETE FROM history WHERE tournament_id=%s AND id NOT IN
@@ -359,15 +382,15 @@ async def save(tournament_id: str, request: Request):
 
 
 @app.delete('/sporthub/api/tournaments/{tournament_id}')
-async def delete(tournament_id: str, request: Request):
-    body = await object_body(request)
+def delete(tournament_id: str, request: Request, body: dict = Depends(object_body)):
+    revision = validate_revision(body.get('revision'))
     with connect() as db:
         row = get_row(db, tournament_id)
         account = identity(db, request, row['id'])
         if account['role'] != 'owner':
             raise HTTPException(403, 'Удаление доступно только владельцу.')
-        changed = db.execute('UPDATE tournaments SET deleted=TRUE WHERE id=%s AND revision=%s RETURNING id',
-                             (row['id'], body.get('revision'))).fetchone()
+        changed = db.execute('UPDATE tournaments SET deleted=TRUE, updated_at=now() WHERE id=%s AND revision=%s AND NOT deleted RETURNING id',
+                             (row['id'], revision)).fetchone()
         if not changed:
             raise HTTPException(409, 'Турнир изменён. Обновите данные.')
     return {'ok': True}

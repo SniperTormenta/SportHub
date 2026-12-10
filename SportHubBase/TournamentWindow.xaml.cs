@@ -1,5 +1,7 @@
 using System;
 using System.Windows;
+using System.Threading.Tasks;
+using SportHubBase.Services;
 using SportHubBase.Interfaces;
 using SportHubBase.ViewModels;
 
@@ -7,29 +9,25 @@ namespace SportHubBase
 {
     public partial class TournamentWindow : Window
     {
+        private readonly Guid _tournamentId;
+        private bool _loadStarted;
+        private bool _closed;
+
         public TournamentWindow(Guid tournamentId)
         {
             if (tournamentId == Guid.Empty)
                 throw new ArgumentException("Tournament ID cannot be empty", nameof(tournamentId));
 
             InitializeComponent();
+            _tournamentId = tournamentId;
             Loaded += TournamentWindow_Loaded;
-
-            // Создание ViewModel через контейнер зависимостей
-            var storage = App.Container.GetInstance<IStorage>();
-            var scheduleFactory = App.Container.GetInstance<IScheduleStrategyFactory>();
-            var resultsFactory = App.Container.GetInstance<IResultsProviderFactory>();
-            var statisticsFactory = App.Container.GetInstance<IStatisticsCalculatorFactory>();
-            var imageEncoderFactory = App.Container.GetInstance<IImageEncoderStrategyFactory>();
-            var matchService = App.Container.GetInstance<IMatchService>();
-            var excelService = App.Container.GetInstance<IExcelService>();
-            var jsonExportService = App.Container.GetInstance<ITournamentJsonExportService>();
-
-            DataContext = new TournamentViewModel(tournamentId, storage, scheduleFactory, resultsFactory, statisticsFactory, imageEncoderFactory, matchService, excelService, jsonExportService);
+            Closed += (sender, args) => _closed = true;
         }
 
-        private void TournamentWindow_Loaded(object sender, RoutedEventArgs e)
+        private async void TournamentWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            if (_loadStarted) return;
+            _loadStarted = true;
             // Получаем размеры рабочей области экрана (без панели задач)
             double screenWidth = SystemParameters.WorkArea.Width;
             double screenHeight = SystemParameters.WorkArea.Height;
@@ -42,6 +40,39 @@ namespace SportHubBase
             // но на случай, если размер изменился)
             Left = (screenWidth - Width) / 2;
             Top = (screenHeight - Height) / 2;
+
+            try
+            {
+                var storage = App.Container.GetInstance<IStorage>();
+                // Только загрузка данных и проверка сессии выполняются вне UI-потока.
+                // Коллекции WPF и ViewModel создаются после await в потоке окна.
+                var loaded = await Task.Run(() =>
+                {
+                    var tournament = storage.GetTournamentById(_tournamentId);
+                    if (tournament == null) throw new InvalidOperationException("Турнир не найден.");
+                    return Tuple.Create(tournament, storage.IsTournamentEditable(tournament));
+                });
+                if (_closed) return;
+
+                DataContext = new TournamentViewModel(_tournamentId, storage,
+                    App.Container.GetInstance<IScheduleStrategyFactory>(),
+                    App.Container.GetInstance<IResultsProviderFactory>(),
+                    App.Container.GetInstance<IStatisticsCalculatorFactory>(),
+                    App.Container.GetInstance<IImageEncoderStrategyFactory>(),
+                    App.Container.GetInstance<IMatchService>(),
+                    App.Container.GetInstance<IExcelService>(),
+                    App.Container.GetInstance<ITournamentJsonExportService>(), loaded.Item1, loaded.Item2);
+                TournamentContent.Visibility = Visibility.Visible;
+                LoadingPanel.Visibility = Visibility.Collapsed;
+            }
+            catch (Exception ex)
+            {
+                ErrorLog.Write("Открытие турнира", ex);
+                if (_closed) return;
+                LoadingProgress.Visibility = Visibility.Collapsed;
+                LoadingTitle.Text = "Не удалось открыть турнир";
+                LoadingMessage.Text = ErrorLog.UserMessage(ex) + " Закройте окно и повторите открытие.";
+            }
         }
 
         private void TabControl_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)

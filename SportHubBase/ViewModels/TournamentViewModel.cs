@@ -806,7 +806,9 @@ namespace SportHubBase.ViewModels
             IImageEncoderStrategyFactory imageEncoderFactory,
             IMatchService matchService,
             IExcelService excelService,
-            ITournamentJsonExportService jsonExportService = null)
+            ITournamentJsonExportService jsonExportService = null,
+            Tournament loadedTournament = null,
+            bool? loadedCanEdit = null)
         {
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _operations = new TournamentOperationsService(_storage);
@@ -818,7 +820,7 @@ namespace SportHubBase.ViewModels
             _excelService = excelService ?? throw new ArgumentNullException(nameof(excelService));
             _jsonExportService = jsonExportService ?? new TournamentJsonExportService();
 
-            CurrentTournament = _storage.GetTournamentById(tournamentId);
+            CurrentTournament = loadedTournament ?? _storage.GetTournamentById(tournamentId);
 
             // Если турнир не найден (например, при Guid.Empty), создаем новый
             if (CurrentTournament == null && tournamentId != Guid.Empty)
@@ -837,7 +839,7 @@ namespace SportHubBase.ViewModels
                 };
             }
 
-            CanEdit = _storage.IsTournamentEditable(CurrentTournament);
+            CanEdit = loadedCanEdit ?? _storage.IsTournamentEditable(CurrentTournament);
 
             if (CurrentTournament != null && CurrentTournament.Teams != null)
             {

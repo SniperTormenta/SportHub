@@ -1,5 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Linq;
 using SportHubBase.Interfaces;
 using SportHubBase.Models;
@@ -15,7 +16,7 @@ namespace SportHubBase.Services
         private readonly SqliteStorageService _sqlite;
         private readonly SqlServerStorageService _sqlServer;
         private readonly HttpTournamentStorageService _http = new HttpTournamentStorageService();
-        private readonly HashSet<Guid> _sessionUnlockedIds = new HashSet<Guid>();
+        private readonly ConcurrentDictionary<Guid, byte> _sessionUnlockedIds = new ConcurrentDictionary<Guid, byte>();
 
         public DynamicStorageService(SqliteStorageService sqlite, SqlServerStorageService sqlServer)
         {
@@ -23,46 +24,19 @@ namespace SportHubBase.Services
             _sqlServer = sqlServer ?? throw new ArgumentNullException(nameof(sqlServer));
         }
 
+        /// <summary>
+        /// Список главного окна читается только из SQLite, в том числе после закрытия турнира.
+        /// Сервер опрашивается при открытии конкретного турнира или явной синхронизации.
+        /// </summary>
         public List<Tournament> LoadTournaments()
         {
             var localList = _sqlite.LoadTournaments();
-            var result = new List<Tournament>(localList.Count);
-
             foreach (var t in localList)
             {
-                if (t.IsRemote)
-                {
-                    try
-                    {
-                        var remote = LoadRemote(t.Id, t.ServerAddress);
-                        if (remote != null)
-                        {
-                            remote.IsRemote = true;
-                            remote.ServerAddress = t.ServerAddress;
-                            remote.IsOrganizerRemembered = t.IsOrganizerRemembered;
-                            remote.IsOfflineCache = false;
-                            _sqlite.CacheTournament(remote);
-                            result.Add(remote);
-                            continue;
-                        }
-                    }
-                    catch (Exception ex)
-                    {
-                        ErrorLog.Write("Загрузка удалённого турнира", ex);
-                        // Сервер недоступен — используем локальный оффлайн-кэш
-                    }
-
-                    t.IsOfflineCache = true;
-                    result.Add(t);
-                }
-                else
-                {
-                    t.IsOfflineCache = false;
-                    result.Add(t);
-                }
+                // Копия списка не подтверждает доступность сервера и не даёт прав записи.
+                t.IsOfflineCache = t.IsRemote;
             }
-
-            return result;
+            return localList;
         }
 
         public Tournament GetTournamentById(Guid tournamentId)
@@ -120,7 +94,7 @@ namespace SportHubBase.Services
                 _sqlServer.CreateTournament(tournament);
                 tournament.IsOrganizerRemembered = true;
                 tournament.IsOfflineCache = false;
-                _sessionUnlockedIds.Add(tournament.Id);
+                _sessionUnlockedIds.TryAdd(tournament.Id, 0);
                 _sqlite.CacheTournament(tournament);
             }
             else
@@ -195,7 +169,7 @@ namespace SportHubBase.Services
                 }
             }
             _sqlite.DeleteTournament(tournamentId, local != null && local.IsRemote ? (long?)null : tournament.Revision);
-            _sessionUnlockedIds.Remove(tournamentId);
+            _sessionUnlockedIds.TryRemove(tournamentId, out _);
         }
 
         public void CreateSafetyBackup() => _sqlite.CreateSafetyBackup();
@@ -203,7 +177,7 @@ namespace SportHubBase.Services
         public void DisconnectLocalCopy(Guid tournamentId)
         {
             _sqlite.DeleteTournament(tournamentId);
-            _sessionUnlockedIds.Remove(tournamentId);
+            _sessionUnlockedIds.TryRemove(tournamentId, out _);
         }
 
         public List<Tournament> GetRemoteTournamentsList(string serverAddress)
@@ -280,7 +254,7 @@ namespace SportHubBase.Services
 
             if (HttpTournamentStorageService.IsHttp(tournament.ServerAddress)) return _http.IsUnlocked(tournament);
 
-            return tournament.IsOrganizerRemembered || _sessionUnlockedIds.Contains(tournament.Id);
+            return tournament.IsOrganizerRemembered || _sessionUnlockedIds.ContainsKey(tournament.Id);
         }
 
         public bool UnlockTournament(Tournament tournament, string login, string password, bool rememberMe, out string errorMessage)
@@ -333,7 +307,7 @@ namespace SportHubBase.Services
                 return false;
             }
 
-            _sessionUnlockedIds.Add(tournament.Id);
+            _sessionUnlockedIds.TryAdd(tournament.Id, 0);
             tournament.IsOrganizerRemembered = rememberMe;
             _sqlite.SetOrganizerRemembered(tournament.Id, rememberMe);
             _sqlite.CacheTournament(tournament);
@@ -344,7 +318,7 @@ namespace SportHubBase.Services
         {
             if (tournament == null) return;
             if (HttpTournamentStorageService.IsHttp(tournament.ServerAddress)) _http.Lock(tournament);
-            _sessionUnlockedIds.Remove(tournament.Id);
+            _sessionUnlockedIds.TryRemove(tournament.Id, out _);
             tournament.IsOrganizerRemembered = false;
             _sqlite.SetOrganizerRemembered(tournament.Id, false);
         }

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:View="clr-namespace:SportHubBase.View"
         xmlns:converters="clr-namespace:SportHubBase.Converters"
-        Title="{Binding CurrentTournament.Name}"
+        Title="{Binding CurrentTournament.Name, FallbackValue='Загрузка турнира…'}"
         WindowStartupLocation="CenterScreen"
         WindowState="Normal"
         ResizeMode="CanResizeWithGrip"
@@ -23,6 +23,7 @@
     </Window.Resources>
 
     <Grid>
+    <Grid x:Name="TournamentContent" Visibility="Collapsed">
         <Border Background="White" Height="80" VerticalAlignment="Top" BorderBrush="#E2E8F0" BorderThickness="0,0,0,1">
             <Grid Margin="32,0">
                 <Grid.ColumnDefinitions>
@@ -104,101 +105,145 @@
                             <ColumnDefinition Width="320"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Grid.Column="0" Background="White" CornerRadius="12" Padding="16">
-                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <ItemsControl ItemsSource="{Binding Teams}" AlternationCount="2">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <UniformGrid Columns="5"/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Margin="6"
-                                        Padding="10"
-                                        CornerRadius="8"
-                                        Background="#F9FAFB"
-                                        Cursor="Hand"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Center">
-
-                                                <Border.InputBindings>
-                                                    <MouseBinding Gesture="LeftClick"
-                                                       Command="{Binding DataContext.EditTeamCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
-                                                      CommandParameter="{Binding}"/>
-                                                </Border.InputBindings>
-
-                                                <Border.Style>
-                                                    <Style TargetType="Border">
-                                                        <Setter Property="Background" Value="#F9FAFB"/>
-                                                        <Setter Property="BorderThickness" Value="1"/>
-                                                        <Setter Property="BorderBrush" Value="Transparent"/>
-                                                        <Setter Property="Effect" Value="{x:Null}"/>
-                                                        <Style.Triggers>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter Property="Background" Value="#EFF6FF"/>
-                                                                <Setter Property="BorderBrush" Value="#60A5FA"/>
-                                                                <Setter Property="BorderThickness" Value="1.5"/>
-                                                            </Trigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Border.Style>
-
-                                                <StackPanel>
-                                                    <Border Width="72" Height="72"
-                                                CornerRadius="36"
-                                                Margin="0,0,0,10"
-                                                Background="#F0F2F4"
-                                                ClipToBounds="True"
-                                                HorizontalAlignment="Center">
+                        <Border x:Name="TeamsOverview" Grid.Column="0" Background="White" CornerRadius="16"
+                                BorderBrush="#E2E8F0" BorderThickness="1" Padding="24">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+                                <StackPanel Margin="0,0,0,20">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="Команды турнира" FontSize="22" FontWeight="SemiBold" Foreground="#0F172A"/>
+                                        <Border Background="#EFF6FF" CornerRadius="10" Padding="10,3" Margin="12,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Teams.Count}" Foreground="#2563EB" FontWeight="SemiBold" FontSize="13"/>
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="Выберите команду, чтобы открыть её карточку и состав."
+                                               Margin="0,7,0,0" Foreground="#64748B" FontSize="13" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsControl ItemsSource="{Binding Teams}" HorizontalAlignment="Stretch">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Width="260" Height="190" Margin="0,0,12,12" Padding="18"
+                                                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                                        Command="{Binding DataContext.EditTeamCommand, RelativeSource={RelativeSource AncestorType={x:Type Window}}}"
+                                                        CommandParameter="{Binding}" ToolTip="{Binding Name}"
+                                                        AutomationProperties.Name="{Binding Name}">
+                                                    <Button.Style>
+                                                        <Style TargetType="Button">
+                                                            <Setter Property="Background" Value="#FFFFFF"/>
+                                                            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+                                                            <Setter Property="BorderThickness" Value="1"/>
+                                                            <Setter Property="Cursor" Value="Hand"/>
+                                                            <Setter Property="Template">
+                                                                <Setter.Value>
+                                                                    <ControlTemplate TargetType="Button">
+                                                                        <Border x:Name="CardBorder" CornerRadius="12" Background="{TemplateBinding Background}"
+                                                                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                                                                                Padding="{TemplateBinding Padding}">
+                                                                            <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Stretch"/>
+                                                                        </Border>
+                                                                        <ControlTemplate.Triggers>
+                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                <Setter TargetName="CardBorder" Property="Background" Value="#F8FAFF"/>
+                                                                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#93B4F5"/>
+                                                                            </Trigger>
+                                                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                                                <Setter TargetName="CardBorder" Property="BorderBrush" Value="#2563EB"/>
+                                                                                <Setter TargetName="CardBorder" Property="Background" Value="#EFF6FF"/>
+                                                                            </Trigger>
+                                                                            <Trigger Property="IsPressed" Value="True">
+                                                                                <Setter TargetName="CardBorder" Property="Background" Value="#DBEAFE"/>
+                                                                            </Trigger>
+                                                                        </ControlTemplate.Triggers>
+                                                                    </ControlTemplate>
+                                                                </Setter.Value>
+                                                            </Setter>
+                                                        </Style>
+                                                    </Button.Style>
+                                                    <Grid>
+                                                        <Grid.RowDefinitions>
+                                                            <RowDefinition Height="64"/>
+                                                            <RowDefinition Height="*"/>
+                                                            <RowDefinition Height="Auto"/>
+                                                        </Grid.RowDefinitions>
                                                         <Grid>
-                                                            <TextBlock Text="{Binding Initial}"
-                                                                       Foreground="#617589"
-                                                                       FontSize="30"
-                                                                       FontWeight="Bold"
-                                                                       HorizontalAlignment="Center"
-                                                                       VerticalAlignment="Center">
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="60"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Width="52" Height="52" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                                    CornerRadius="12" Background="#EFF6FF" BorderBrush="#DBEAFE" BorderThickness="1">
+                                                                <Grid>
+                                                                    <TextBlock Text="{Binding Initial}" Foreground="#2563EB" FontSize="24" FontWeight="SemiBold"
+                                                                               HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding HasLogo}" Value="True">
+                                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                    <Image Source="{Binding LogoUrl, Converter={StaticResource SelfCellImageConverter}}" Stretch="Uniform" Margin="6"
+                                                                           RenderOptions.BitmapScalingMode="HighQuality"
+                                                                           Visibility="{Binding HasLogo, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                                </Grid>
+                                                            </Border>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" Foreground="#0F172A"
+                                                                       TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="48" VerticalAlignment="Top"/>
+                                                        </Grid>
+                                                        <StackPanel Grid.Row="1" Margin="0,4,0,10">
+                                                            <TextBlock Text="КАПИТАН" FontSize="10" FontWeight="SemiBold" Foreground="#94A3B8"/>
+                                                            <TextBlock Margin="0,4,0,0" FontSize="13" Foreground="#475569" TextTrimming="CharacterEllipsis" ToolTip="{Binding Captain}">
                                                                 <TextBlock.Style>
                                                                     <Style TargetType="TextBlock">
-                                                                        <Setter Property="Visibility" Value="Visible"/>
+                                                                        <Setter Property="Text" Value="{Binding Captain}"/>
                                                                         <Style.Triggers>
-                                                                            <DataTrigger Binding="{Binding HasLogo}" Value="True">
-                                                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Captain}" Value="{x:Null}"><Setter Property="Text" Value="Не указан"/></DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Captain}" Value=""><Setter Property="Text" Value="Не указан"/></DataTrigger>
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </TextBlock.Style>
                                                             </TextBlock>
-                                                            <Image Source="{Binding LogoUrl, Converter={StaticResource SelfCellImageConverter}}"
-                                                                   Stretch="Uniform"
-                                                                   Margin="6"
-                                                                   RenderOptions.BitmapScalingMode="HighQuality"
-                                                                   Visibility="{Binding HasLogo, Converter={StaticResource BoolToVisibilityConverter}}"/>
-                                                        </Grid>
-                                                    </Border>
-
-                                                    <TextBlock Text="{Binding Name}"
-                                                   FontWeight="Medium"
-                                                    FontSize="13"
-                                                   TextAlignment="Center"
-                                                    Foreground="#111418"
-                                                   TextWrapping="Wrap"
-                                                    Margin="0,0,0,3"/>
-
-                                                    <TextBlock Text="{Binding Captain}"
-                                                   FontSize="12"
-                                                   Foreground="#617589"
-                                                   TextAlignment="Center"
-                                                   TextWrapping="Wrap"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </ScrollViewer>
+                                                        </StackPanel>
+                                                        <Border Grid.Row="2" BorderBrush="#F1F5F9" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                                                            <DockPanel>
+                                                                <TextBlock DockPanel.Dock="Right" Text="Карточка  →" FontSize="12" FontWeight="SemiBold" Foreground="#2563EB"/>
+                                                                <TextBlock Text="{Binding Players.Count, StringFormat='Игроков: {0}', TargetNullValue='Игроков: 0', FallbackValue='Игроков: 0'}"
+                                                                           FontSize="12" Foreground="#64748B"/>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </Grid>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                                <Border Grid.Row="1" Background="#F8FAFC" CornerRadius="12" Padding="32" VerticalAlignment="Center">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Teams.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel>
+                                        <TextBlock Text="Команд пока нет" Foreground="#334155" FontSize="19" FontWeight="SemiBold" TextAlignment="Center"/>
+                                        <TextBlock Text="После добавления участников здесь появятся их карточки." Margin="0,8,0,0"
+                                                   Foreground="#64748B" TextAlignment="Center" TextWrapping="Wrap"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
                         </Border>
-
                         <ScrollViewer Grid.Column="1">
                             <Border Grid.Column="1" Background="White" CornerRadius="12" Padding="24" Margin="24,0,0,0">
                                 <StackPanel>
@@ -644,7 +689,17 @@
 
             <TabItem Header="Статистика" Style="{StaticResource TailwindTabItem}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,32,0,0">
-                    <Grid Margin="40,0,40,40">
+                    <StackPanel>
+                    <TextBlock Text="Статистика для этого вида спорта пока не реализована." Margin="40,0,40,24" FontSize="16" Foreground="#64748B" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Statistics.IsSupported}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Grid Margin="40,0,40,40" Visibility="{Binding Statistics.IsSupported, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="Auto"/>
@@ -674,7 +729,8 @@
                                 </StackPanel>
 
                                 <StackPanel Margin="16,0">
-                                    <TextBlock Text="Средняя разыгровка мячей" FontSize="13" Foreground="#6B7280"/>
+                                    <TextBlock Text="Мячей за матч в среднем" FontSize="13" Foreground="#6B7280"
+                                               ToolTip="Сумма мячей обеих команд / число сыгранных матчей с указанным счётом по мячам. BYE и технические поражения исключены."/>
                                     <TextBlock Text="{Binding Statistics.AvgGoals}" FontSize="24" FontWeight="Bold" Foreground="#6366F1" Margin="0,4,0,0"/>
                                 </StackPanel>
                             </UniformGrid>
@@ -807,7 +863,7 @@
                          FontWeight="SemiBold"/>
                         </StackPanel>
                     </Grid>
-                </ScrollViewer>
+                </StackPanel></ScrollViewer>
             </TabItem>
             <TabItem Header="Настройки" Style="{StaticResource TailwindTabItem}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -1261,5 +1317,18 @@
                 </ScrollViewer>
             </TabItem>
         </TabControl>
+    </Grid>
+        <Border x:Name="LoadingPanel" Background="#F6F7F8">
+            <StackPanel Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <TextBlock x:Name="LoadingTitle" Text="Загрузка турнира…" FontSize="26"
+                           FontWeight="SemiBold" Foreground="#1E293B" TextAlignment="Center"/>
+                <ProgressBar x:Name="LoadingProgress" IsIndeterminate="True" Height="6" Margin="0,24,0,20"
+                             AutomationProperties.Name="Загрузка турнира"/>
+                <TextBlock x:Name="LoadingMessage" Text="Получаем данные. Если сервер недоступен, откроется сохранённая копия. Это может занять несколько секунд."
+                           FontSize="15" Foreground="#64748B" TextWrapping="Wrap" TextAlignment="Center"/>
+                <TextBlock Text="Окно можно закрыть, не дожидаясь загрузки." Margin="0,16,0,0"
+                           Foreground="#64748B" TextAlignment="Center"/>
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

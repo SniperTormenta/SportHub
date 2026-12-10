@@ -3,6 +3,7 @@ import concurrent.futures
 import copy
 import json
 import os
+import socket
 import subprocess
 import sys
 import time
@@ -36,13 +37,21 @@ def call(path, method='GET', body=None, token=None, site_token=None):
 class ServerTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        global BASE
         if not os.environ.get('PGDATABASE', '').startswith('sporthub_test_'):
             raise RuntimeError('Проверки разрешены только в sporthub_test_*')
         init_db()
         os.environ['SPORTHUB_SITE_TOKEN'] = uuid.uuid4().hex
-        cls.process = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', '18001'],
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            port = sock.getsockname()[1]
+        BASE = 'http://127.0.0.1:' + str(port) + '/sporthub/api'
+        cls.process = subprocess.Popen([sys.executable, '-m', 'uvicorn', 'app:app', '--host', '127.0.0.1', '--port', str(port)],
                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        cls.addClassCleanup(cls.stop_server)
         for _ in range(100):
+            if cls.process.poll() is not None:
+                raise RuntimeError('Тестовый API завершился при запуске')
             try:
                 if call('/health')[0] == 200:
                     return
@@ -51,7 +60,7 @@ class ServerTests(unittest.TestCase):
         raise RuntimeError('Тестовый API не запустился')
 
     @classmethod
-    def tearDownClass(cls):
+    def stop_server(cls):
         cls.process.terminate()
         cls.process.wait(timeout=10)
 
@@ -198,6 +207,70 @@ class ServerTests(unittest.TestCase):
         with connect() as db:
             db.execute("UPDATE tournaments SET document=jsonb_set(document,'{isPublic}','false')")
         self.assertEqual(call('/internal/exports', 'POST', {'ids': [self.id]}, site_token=secret)[1], {})
+
+    def test_explicit_owner_on_primary_tournament(self):
+        with connect() as db:
+            db.execute("INSERT INTO tournament_access VALUES ('editor',%s,'owner')", (self.id,))
+        status, session = call(self.path + '/session', 'POST', {'login': 'editor', 'password': PASSWORD})
+        self.assertEqual(status, 200)
+        self.assertEqual(session['role'], 'owner')
+        token = session['token']
+        self.assertEqual(call(self.path + '/session', token=token), (200, {'role': 'owner'}))
+        payload = self.payload()
+        payload['document']['isPublic'] = False
+        self.assertEqual(call(self.path, 'PUT', payload, token)[0], 200)
+        self.assertEqual(call(self.path, 'DELETE', {'revision': 1}, token)[0], 200)
+
+    def test_creator_receives_same_role_after_login_again(self):
+        token = self.login('owner')
+        payload = self.payload()
+        new_id = str(uuid.uuid4())
+        for value in payload.values():
+            value['id'] = new_id
+        self.assertEqual(call('/tournaments', 'POST', payload, token)[0], 200)
+        with connect() as db:
+            db.execute("INSERT INTO tournament_access VALUES ('editor',%s,'owner')", (new_id,))
+        path = '/tournaments/' + new_id.upper() + '/session'
+        status, session = call(path, 'POST', {'login': 'editor', 'password': PASSWORD})
+        self.assertEqual(status, 200)
+        self.assertEqual(session['role'], 'owner')
+        self.assertEqual(call(path, token=session['token']), (200, {'role': 'owner'}))
+
+    def test_invalid_requests_do_not_change_database(self):
+        token = self.login('owner')
+        for revision in [None, True, '0', {}, 2**100]:
+            self.assertEqual(call(self.path, 'DELETE', {'revision': revision}, token)[0], 422)
+        payload = self.payload()
+        payload['document']['isPublic'] = 1
+        self.assertEqual(call(self.path, 'PUT', payload, token)[0], 422)
+        with connect() as db:
+            row = db.execute('SELECT revision, deleted, document FROM tournaments WHERE id=%s', (self.id,)).fetchone()
+            self.assertEqual(row, {'revision': 0, 'deleted': False, 'document': self.doc})
+            self.assertEqual(db.execute('SELECT count(*) AS n FROM history').fetchone()['n'], 0)
+
+    def test_creation_checks_export_and_normalizes_public_default(self):
+        token = self.login('owner')
+        payload = self.payload()
+        new_id = str(uuid.uuid4())
+        for value in payload.values():
+            value['id'] = new_id.upper()
+            del value['isPublic']
+        payload['export']['teams'] = [{'id': str(uuid.uuid4())}]
+        self.assertEqual(call('/tournaments', 'POST', payload, token)[0], 422)
+        payload['export']['teams'] = []
+        self.assertEqual(call('/tournaments', 'POST', payload, token)[0], 200)
+        listed = {row['id']: row for row in call('/tournaments')[1]}
+        self.assertIs(listed[new_id]['isPublic'], True)
+        payload['document']['revision'] = 0
+        self.assertEqual(call('/tournaments/' + new_id.upper(), 'PUT', payload, token)[0], 200)
+        self.assertIs(call('/tournaments/' + new_id)[1]['isPublic'], True)
+
+    def test_simultaneous_delete_has_only_one_success(self):
+        token = self.login('owner')
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            statuses = list(pool.map(lambda _: call(self.path, 'DELETE', {'revision': 0}, token)[0], range(2)))
+        self.assertEqual(statuses.count(200), 1)
+        self.assertTrue(all(status in (200, 404, 409) for status in statuses))
 
 
 if __name__ == '__main__':

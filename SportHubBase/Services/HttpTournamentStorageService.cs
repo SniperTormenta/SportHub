@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -22,8 +23,8 @@ namespace SportHubBase.Services
     /// <summary>Доступ к PostgreSQL через HTTPS API. Реквизиты БД клиенту не передаются.</summary>
     public sealed class HttpTournamentStorageService
     {
-        private readonly Dictionary<string, string> _tokens = new Dictionary<string, string>();
-        private readonly HashSet<string> _checkedSessions = new HashSet<string>();
+        private readonly ConcurrentDictionary<string, string> _tokens = new ConcurrentDictionary<string, string>();
+        private readonly ConcurrentDictionary<string, byte> _checkedSessions = new ConcurrentDictionary<string, byte>();
         private static readonly HttpClient Client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(20), MaxResponseContentBufferSize = 20 * 1024 * 1024 };
 
@@ -66,7 +67,7 @@ namespace SportHubBase.Services
         {
             var key = Key(tournament.ServerAddress, tournament.Id);
             if (_tokens.ContainsKey(key)) return true;
-            if (!_checkedSessions.Add(key)) return false;
+            if (!_checkedSessions.TryAdd(key, 0)) return false;
             try
             {
                 var path = TokenPath(key);
@@ -79,9 +80,9 @@ namespace SportHubBase.Services
             }
             catch (Exception ex)
             {
-                _tokens.Remove(key);
+                _tokens.TryRemove(key, out _);
                 // При сетевом сбое сохраняем файл для следующей попытки.
-                _checkedSessions.Remove(key);
+                _checkedSessions.TryRemove(key, out _);
                 ErrorLog.Write("Восстановление сессии организатора", ex);
                 return false;
             }
@@ -104,7 +105,7 @@ namespace SportHubBase.Services
                         if (id.HasValue)
                         {
                             var key = Key(address, id.Value);
-                            _tokens.Remove(key);
+                            _tokens.TryRemove(key, out _);
                             Forget(key);
                         }
                         throw new InvalidOperationException("Войдите как организатор: неверные реквизиты или срок сессии истёк.");
@@ -136,13 +137,13 @@ namespace SportHubBase.Services
                 {
                     _tokens[key] = token;
                     try { Send(tournament.ServerAddress, "/tournaments/" + tournament.Id + "/session", HttpMethod.Delete, id: tournament.Id); }
-                    finally { _tokens.Remove(key); }
+                    finally { _tokens.TryRemove(key, out _); }
                     throw new InvalidOperationException("Не удалось безопасно сохранить вход Windows. Проверьте доступ к профилю пользователя.", ex);
                 }
             }
             else Forget(key);
             _tokens[key] = token;
-            _checkedSessions.Add(key);
+            _checkedSessions.TryAdd(key, 0);
         }
 
         public void Lock(Tournament tournament)
@@ -151,8 +152,8 @@ namespace SportHubBase.Services
             finally
             {
                 var key = Key(tournament.ServerAddress, tournament.Id);
-                _tokens.Remove(key);
-                _checkedSessions.Remove(key);
+                _tokens.TryRemove(key, out _);
+                _checkedSessions.TryRemove(key, out _);
                 Forget(key);
             }
         }
@@ -175,7 +176,7 @@ namespace SportHubBase.Services
                 Remember(key, _tokens[key]);
                 var created = Send(tournament.ServerAddress, "/tournaments", HttpMethod.Post, BuildPayload(tournament), tournament.Id);
                 tournament.Revision = (long)created["revision"];
-                _checkedSessions.Add(key);
+                _checkedSessions.TryAdd(key, 0);
                 tournament.OrganizerPasswordHash = null;
                 tournament.OrganizerLogin = null;
             }

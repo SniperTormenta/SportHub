@@ -33,9 +33,9 @@ def main():
             if not isinstance(exported.get('standings'), list) or not isinstance(exported.get('statistics'), dict):
                 raise ValueError('Нужен полный JSON-экспорт SportHub.')
             # Повторный импорт намеренно запрещён: существующие данные не затираются.
-            document = dict(clean(exported), revision=0)
+            document = dict(clean(exported), id=identifier, revision=0, isPublic=exported.get('isPublic', True))
             db.execute('INSERT INTO tournaments(id, document, export) VALUES (%s,%s,%s)',
-                       (identifier, Jsonb(document), Jsonb(clean(exported))))
+                       (identifier, Jsonb(document), Jsonb(document)))
             print('Импортирован турнир:', identifier)
         elif args.command == 'access':
             if args.remove:
