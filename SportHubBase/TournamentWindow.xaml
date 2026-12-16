@@ -421,8 +421,33 @@
                                       Style="{StaticResource ModernComboBox}"/>
                         </Grid>
 
-                        <TextBlock Grid.Row="2" Text="{Binding ScheduleVM.ScheduleMessage}"
-                                   FontSize="16" Foreground="#617589" Margin="0,0,0,16" TextWrapping="Wrap"/>
+                        <StackPanel Grid.Row="2">
+                            <WrapPanel Margin="0,0,0,12" Visibility="{Binding CanDrawGroups, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Число групп"/>
+                                    <TextBox Text="{Binding DrawGroupCount, UpdateSourceTrigger=PropertyChanged}" Padding="6"/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="В плей-офф из группы"/>
+                                    <TextBox Text="{Binding DrawQualifiers, UpdateSourceTrigger=PropertyChanged}" Padding="6"
+                                             ToolTip="Ноль — без основного плей-офф."/>
+                                </StackPanel>
+                                <StackPanel Margin="0,0,16,8">
+                                    <TextBlock Text="Дополнительных позиций в группе"/>
+                                    <TextBox Text="{Binding DrawClassificationRanks, UpdateSourceTrigger=PropertyChanged}" Padding="6"
+                                             ToolTip="Сколько следующих мест каждой группы участвует в отдельных матчах за места. Ноль — без этих матчей."/>
+                                </StackPanel>
+                                <CheckBox Content="Матч за 3-е место" IsChecked="{Binding DrawBronze}"
+                                          VerticalAlignment="Center" Margin="0,0,16,8"/>
+                                <Button Content="Провести жеребьёвку" Command="{Binding DrawGroupsCommand}"
+                                        Style="{StaticResource DefaultModernButton}" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                <Button Content="Добавить новые команды в группы" Command="{Binding AddUndrawnTeamsCommand}"
+                                        Visibility="{Binding HasUndrawnTeams, Converter={StaticResource BoolToVisibilityConverter}}"
+                                        Style="{StaticResource DefaultModernButton}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding ScheduleVM.ScheduleMessage}"
+                                       FontSize="16" Foreground="#617589" Margin="0,0,0,16" TextWrapping="Wrap"/>
+                        </StackPanel>
 
                         <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
                             <ScrollViewer.Style>

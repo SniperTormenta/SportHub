@@ -31,6 +31,9 @@ namespace SportHubBase.Services.Scheduling
 
             string type = tournamentType.Trim();
 
+            if (GroupPlayoffFormat.IsType(type))
+                return new GroupPlayoffFormat();
+
             if (type.Equals("Круговой", StringComparison.OrdinalIgnoreCase))
                 return new RoundRobinBergerScheduleStrategy();
 
@@ -41,11 +44,6 @@ namespace SportHubBase.Services.Scheduling
             if (type.Equals("Швейцарский", StringComparison.OrdinalIgnoreCase) || 
                 type.Equals("Швейцарка", StringComparison.OrdinalIgnoreCase))
                 return new SwissScheduleStrategy(_tiebreakerCalculator, _playedMatchesService);
-
-            if (type.Equals("Многоэтапный", StringComparison.OrdinalIgnoreCase) || 
-                type.Equals("Группы + плей-офф", StringComparison.OrdinalIgnoreCase) ||
-                type.Equals("Поэтапный", StringComparison.OrdinalIgnoreCase))
-                return new StagedScheduleStrategy();
 
             return null;
         }

@@ -4,7 +4,9 @@ using SportHubBase.Models;
 using SportHubBase.Services.Result;
 using SportHubBase.Services.Results.Data;
 using SportHubBase.Services.Scheduling.Swiss;
+using SportHubBase.Services.Scheduling;
 using System.Collections.ObjectModel;
+using System.Linq;
 
 namespace SportHubBase.Services.Results
 {
@@ -24,6 +26,9 @@ namespace SportHubBase.Services.Results
             if (tournament == null)
                 return new StubResultsProvider("Неизвестно");
 
+            if (GroupPlayoffFormat.AppliesTo(tournament))
+                return new GroupPlayoffResultsProvider();
+
             var typeLower = tournament.Type?.ToLowerInvariant() ?? "";
 
             if (typeLower.Contains("кругов") || typeLower == "круговой")
@@ -36,6 +41,26 @@ namespace SportHubBase.Services.Results
                 return new SwissResultsProvider(_tiebreakerCalculator, _playedMatchesService);
 
             return new StubResultsProvider(tournament.Type);
+        }
+    }
+
+    internal sealed class GroupPlayoffResultsProvider : IResultsProvider
+    {
+        public string Name => GroupPlayoffFormat.Type;
+
+        public ResultsData ComputeResults(Tournament tournament, ObservableCollection<Match> schedule)
+        {
+            TournamentIntegrityService.Normalize(tournament, schedule);
+            GroupPlayoffFormat.UpgradeLegacy(tournament);
+            var teams = tournament.Teams.ToDictionary(t => t.Id);
+            return new MultiStageResultsData
+            {
+                SportType = tournament.SportType,
+                StatusMessage = tournament.Bracket?.GroupStage == null ? "Группы ещё не сформированы." : null,
+                Groups = GroupPlayoffFormat.GroupResults(tournament, schedule),
+                Placements = GroupPlayoffFormat.Placements(tournament, tournament.Matches).OrderBy(p => p.Key)
+                    .Select(p => new ResultRow { Place = p.Key, TeamName = teams[p.Value].Name }).ToList()
+            };
         }
     }
 

@@ -11,7 +11,8 @@ namespace SportHubBase.View
     {
         private readonly MatchDetailsViewModel _viewModel;
 
-        public MatchDetailsWindow(Window owner, Match match, Guid tournamentId, IMatchService matchService, bool canEdit)
+        public MatchDetailsWindow(Window owner, Match match, Guid tournamentId, IMatchService matchService,
+            bool canEdit, Action<Match> saveMatch = null)
         {
             InitializeComponent();
             Owner = owner;
@@ -23,7 +24,7 @@ namespace SportHubBase.View
             var tournament = storage.GetTournamentById(tournamentId);
             var strategy = factory.GetStrategy(tournament?.SportType);
 
-            _viewModel = new MatchDetailsViewModel(match, tournamentId, storage, matchService, strategy, canEdit);
+            _viewModel = new MatchDetailsViewModel(match, tournamentId, storage, matchService, strategy, canEdit, saveMatch);
             DataContext = _viewModel;
 
             _viewModel.RequestOpenCardPreview += (m, tId) =>

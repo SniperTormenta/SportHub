@@ -14,40 +14,60 @@ namespace SportHubBase.Services.Export
         {
             using (var workbook = new XLWorkbook())
             {
-                var worksheet = workbook.Worksheets.Add("Результаты");
+                WriteResultsSheet(workbook.Worksheets.Add("Результаты"), tournamentName, headers, results);
+                workbook.SaveAs(filePath);
+            }
+        }
 
-                // Заголовок турнира
-                worksheet.Cell(1, 1).Value = tournamentName;
-                var titleRange = worksheet.Range(1, 1, 1, headers.Count());
-                titleRange.Merge().Style.Font.Bold = true;
-                titleRange.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center;
+        public void ExportGroupResults(string tournamentName, IDictionary<string, IEnumerable<ResultRow>> groups,
+            IEnumerable<ResultRow> placements, string filePath)
+        {
+            using (var workbook = new XLWorkbook())
+            {
+                var headers = new[] { "Место", "Команда", "В", "П", "ВП", "ПП", "Очки" };
+                foreach (var group in groups)
+                    WriteResultsSheet(workbook.Worksheets.Add(group.Key), tournamentName, headers, group.Value);
+                WriteResultsSheet(workbook.Worksheets.Add("Итоговые места"), tournamentName, headers.Take(2), placements);
+                workbook.SaveAs(filePath);
+            }
+        }
 
-                // Заголовки таблицы
-                int col = 1;
-                foreach (var header in headers)
+        private static void WriteResultsSheet(IXLWorksheet worksheet, string tournamentName, IEnumerable<string> headers, IEnumerable<ResultRow> results)
+        {
+            // Заголовок турнира
+            worksheet.Cell(1, 1).Value = tournamentName;
+            int columnCount = headers.Count();
+            var titleRange = worksheet.Range(1, 1, 1, columnCount);
+            titleRange.Merge().Style.Font.Bold = true;
+            titleRange.Style.Alignment.Horizontal = ClosedXML.Excel.XLAlignmentHorizontalValues.Center;
+
+            // Заголовки таблицы
+            int col = 1;
+            foreach (var header in headers)
+            {
+                worksheet.Cell(2, col).Value = header;
+                worksheet.Cell(2, col).Style.Font.Bold = true;
+                col++;
+            }
+
+            // Данные
+            int rowIdx = 3;
+            foreach (var row in results)
+            {
+                worksheet.Cell(rowIdx, 1).Value = row.Place;
+                worksheet.Cell(rowIdx, 2).Value = row.TeamName;
+                if (columnCount > 2)
                 {
-                    worksheet.Cell(2, col).Value = header;
-                    worksheet.Cell(2, col).Style.Font.Bold = true;
-                    col++;
-                }
-
-                // Данные
-                int rowIdx = 3;
-                foreach (var row in results)
-                {
-                    worksheet.Cell(rowIdx, 1).Value = row.Place;
-                    worksheet.Cell(rowIdx, 2).Value = row.TeamName;
                     worksheet.Cell(rowIdx, 3).Value = row.Wins;
                     worksheet.Cell(rowIdx, 4).Value = row.Losses;
                     worksheet.Cell(rowIdx, 5).Value = row.SetsWon;
                     worksheet.Cell(rowIdx, 6).Value = row.SetsLost;
                     worksheet.Cell(rowIdx, 7).Value = row.Points;
-                    rowIdx++;
                 }
-
-                worksheet.Columns().AdjustToContents();
-                workbook.SaveAs(filePath);
+                rowIdx++;
             }
+
+            worksheet.Columns().AdjustToContents();
         }
 
         public void ExportTeams(IEnumerable<Team> teams, string filePath)

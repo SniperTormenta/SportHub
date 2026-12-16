@@ -22,6 +22,7 @@ namespace SportHubBase.Services
             var previous = tournament.Matches ?? new List<Match>();
             if (!_storage.IsTournamentEditable(tournament)) return;
             List<Match> prepared;
+            if (strategy is GroupPlayoffFormat) return;
             if (strategy is ISequentialScheduleStrategy sequential)
             {
                 // Загрузка уже проведённых туров никогда не должна пересоздавать или удалять их.

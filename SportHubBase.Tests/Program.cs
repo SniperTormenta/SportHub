@@ -25,6 +25,8 @@ internal static class Program
         {
             Run("Круговой: все пары, чётное/нечётное число команд", RoundRobin);
             Run("Круговой: команда с названием Выходной", ReservedName);
+            Run("Группы и плей-офф: жребий, переходы и повторное открытие", GroupPlayoff);
+            Run("Группы и плей-офф: нечётный состав, новые команды и пропуски в сетке", FlexibleGroupPlayoff);
             Run("Счёт: отрицательные, неполные и переполненные значения", Scores);
             Run("Результаты: победа, ничья, техническое поражение", Results);
             Run("Изменение счёта: одно уведомление и очистка старого формата", ScoreEditing);
@@ -439,6 +441,128 @@ internal static class Program
         Throws<ArgumentException>(() => db.Backups.StageRestore(path));
         Check(!File.Exists(Path.Combine(Path.GetDirectoryName(db.DatabasePath), "pending-restore.db")));
     }
+    private static void GroupPlayoff()
+    {
+        var storage = new SqliteStorageService(Database());
+        var tournament = Tournament(8);
+        tournament.Type = GroupPlayoffFormat.Type;
+        var entrants = tournament.Teams.Select((team, index) => new { team.Id, Index = index })
+            .ToDictionary(team => team.Id, team => team.Index);
+        storage.CreateTournament(tournament);
+        var factory = new ScheduleStrategyFactory(null, null);
+        var operations = new TournamentOperationsService(storage);
+        operations.DrawGroups(tournament, 2, 2, true, 1);
+        var schedule = new ScheduleViewModel(tournament, storage, factory, new MatchService());
+        var groups = schedule.Matches.GroupBy(m => m.Round).Select(g => g.ToList()).ToList();
+        Check(groups.Count == 2 && groups.All(g => g.Count == 6));
+        var groupIds = groups.Select(g => g.SelectMany(m => new[] { m.Team1Id.Value, m.Team2Id.Value })
+            .Distinct().OrderBy(id => entrants[id]).ToList()).ToList();
+        Check(groupIds.All(g => g.Count == 4) && !groupIds[0].Intersect(groupIds[1]).Any());
+        Check(groups.All(g => g.Select(m => entrants[m.Team1Id.Value] < entrants[m.Team2Id.Value]
+            ? (m.Team1Id, m.Team2Id) : (m.Team2Id, m.Team1Id)).Distinct().Count() == 6));
+
+        var drawn = tournament.Matches.Select(m => m.Id).ToArray();
+        long revision = tournament.Revision;
+        tournament = storage.GetTournamentById(tournament.Id);
+        new ScheduleViewModel(tournament, storage, factory, new MatchService()).LoadMatches();
+        Check(tournament.Revision == revision && tournament.Matches.Select(m => m.Id).SequenceEqual(drawn));
+
+        Match WithScore(Match match, string score)
+        {
+            return new Match
+            {
+                Id = match.Id, Round = match.Round, MatchNumber = match.MatchNumber,
+                Team1Id = match.Team1Id, Team2Id = match.Team2Id, Team1 = match.Team1, Team2 = match.Team2,
+                Status = "Сыгран", SetsScore = score
+            };
+        }
+
+        operations.SaveStageMatch(tournament, WithScore(groups[1][0], "3:0"));
+        foreach (var group in groups)
+        {
+            foreach (var match in group)
+            {
+                string score = entrants[match.Team1Id.Value] < entrants[match.Team2Id.Value] ? "3:0" : "0:3";
+                operations.SaveStageMatch(tournament, WithScore(match, score));
+            }
+            if (group == groups[0]) Check(tournament.Matches.Count == 12);
+        }
+
+        var a = groupIds[0];
+        var b = groupIds[1];
+        var fifth = tournament.Matches.Single(m => m.Round == -5);
+        var semi1 = tournament.Matches.Single(m => m.Round == -1);
+        var semi2 = tournament.Matches.Single(m => m.Round == -2);
+        Check(tournament.Matches.Count == 15 && fifth.Team1Id == a[2] && fifth.Team2Id == b[2]);
+        Check(semi1.Team1Id == a[0] && semi1.Team2Id == b[1] && semi2.Team1Id == b[0] && semi2.Team2Id == a[1]);
+        Throws<InvalidOperationException>(() => operations.Finish(tournament, DateTime.Now));
+        Throws<InvalidOperationException>(() => operations.SaveStageMatch(tournament, WithScore(semi1, "2:2")));
+        operations.SaveStageMatch(tournament, WithScore(semi1, "3:1"));
+        Check(tournament.Matches.Count == 15);
+        operations.SaveStageMatch(tournament, WithScore(semi2, "1:3"));
+        var bronze = tournament.Matches.Single(m => m.Round == -3);
+        var final = tournament.Matches.Single(m => m.Round == -4);
+        Check(bronze.Team1Id == b[1] && bronze.Team2Id == b[0] && final.Team1Id == a[0] && final.Team2Id == a[1]);
+        operations.SaveStageMatch(tournament, WithScore(final, "3:0"));
+        var beforeCorrection = tournament.Matches;
+        Throws<InvalidOperationException>(() => operations.SaveStageMatch(tournament, WithScore(semi1, "0:3")));
+        Check(ReferenceEquals(beforeCorrection, tournament.Matches));
+        operations.SaveStageMatch(tournament, WithScore(bronze, "0:3"));
+        operations.SaveStageMatch(tournament, WithScore(fifth, "3:1"));
+
+        tournament = storage.GetTournamentById(tournament.Id);
+        Check(GroupPlayoffFormat.IsComplete(tournament) && tournament.Matches.Select(m => m.MatchNumber).Distinct().Count() == 17);
+        var resultFactory = new ResultsProviderFactory(null, null);
+        var result = (MultiStageResultsData)resultFactory.GetProvider(tournament)
+            .ComputeResults(tournament, new ObservableCollection<Match>(tournament.Matches));
+        Check(result.Groups.Count == 2 && result.Groups.Values.All(g => g.Rows.Count == 4) && result.Placements.Count == 6);
+        Check(GroupPlayoffFormat.Placements(tournament, tournament.Matches).OrderBy(p => p.Key)
+            .Select(p => p.Value).SequenceEqual(new[] { a[0], a[1], b[0], b[1], a[2], b[2] }));
+        var export = new TournamentJsonExportService().BuildExportModel(tournament, result, null);
+        Check(export.GroupStandings.Count == 2 && export.GroupStandings.Values.All(g => g.Count == 4) && export.Standings.Count == 6);
+        string workbookPath = Path.Combine(TestDirectory, "groups.xlsx");
+        result.ExportToExcel(new ExcelService(), tournament.Name, workbookPath);
+        Check(File.Exists(workbookPath) && new FileInfo(workbookPath).Length > 0);
+        operations.Finish(tournament, DateTime.Now);
+        Check(storage.GetTournamentById(tournament.Id).Status == "Завершён");
+    }
+
+    private static void FlexibleGroupPlayoff()
+    {
+        var storage = new SqliteStorageService(Database());
+        var tournament = Tournament(9);
+        tournament.Type = GroupPlayoffFormat.Type;
+        storage.CreateTournament(tournament);
+        var operations = new TournamentOperationsService(storage);
+        operations.DrawGroups(tournament, 3, 1, false, 0);
+        Check(tournament.Bracket.GroupStage.Groups.All(g => g.Count == 3));
+        var originalMatches = tournament.Matches.Select(m => m.Id).ToList();
+        tournament.Teams.Add(new Team { Name = "Новый участник" });
+        storage.UpdateTournament(tournament);
+        operations.AddUndrawnTeams(tournament);
+        Check(tournament.Bracket.GroupStage.Groups.Select(g => g.Count).OrderBy(n => n).SequenceEqual(new[] { 3, 3, 4 }));
+        Check(tournament.Matches.Count == 12 && originalMatches.All(id => tournament.Matches.Any(m => m.Id == id)));
+        operations.RemoveTeam(tournament, tournament.Teams.Last().Id);
+        Check(tournament.Matches.Count == 9 && originalMatches.All(id => tournament.Matches.Any(m => m.Id == id)));
+
+        foreach (var match in tournament.Matches.ToList())
+        {
+            match.Status = "Сыгран";
+            match.SetsScore = "3:0";
+            operations.SaveStageMatch(tournament, match);
+        }
+        var semi = tournament.Matches.Single(m => m.Round < 0);
+        semi.Status = "Сыгран";
+        semi.SetsScore = "3:1";
+        operations.SaveStageMatch(tournament, semi);
+        var final = tournament.Matches.Single(m => m.Round == -2);
+        Check(final.Team1Id != final.Team2Id && tournament.Matches.Count == 11);
+        final.Status = "Сыгран";
+        final.SetsScore = "1:3";
+        operations.SaveStageMatch(tournament, final);
+        Check(GroupPlayoffFormat.IsComplete(tournament) && GroupPlayoffFormat.Placements(tournament, tournament.Matches).Count() == 2);
+    }
+
     private static void LoadSwiss()
     {
         var store = new SqliteStorageService(Database()); var t = Tournament(5); t.Type = "Швейцарка";

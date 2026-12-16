@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using SportHubBase.Interfaces;
 using SportHubBase.Models;
+using SportHubBase.Services.Scheduling;
 
 namespace SportHubBase.ViewModels
 {
@@ -290,6 +291,8 @@ namespace SportHubBase.ViewModels
 
                 // 2. НОВАЯ ПРОВЕРКА: Уникальность названия команды
                 string newTeamName = TeamName.Trim();
+                if (GroupPlayoffFormat.AppliesTo(tournament) && string.Equals(newTeamName, "BYE", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Название BYE зарезервировано для пропуска тура.");
                 bool isDuplicateTeam = tournament.Teams.Any(t =>
                     string.Equals(t.Name, newTeamName, StringComparison.OrdinalIgnoreCase) &&
                     (_existingTeam == null || t.Id != _existingTeam.Id)); // Игнорируем саму себя при редактировании

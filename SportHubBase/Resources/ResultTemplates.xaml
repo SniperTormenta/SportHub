@@ -391,13 +391,32 @@
         <View:TournamentBracketControl />
     </DataTemplate>
 
-    <!-- Шаблон для Многоэтапной системы (заглушка) -->
     <DataTemplate DataType="{x:Type data:MultiStageResultsData}">
-        <Grid Background="White" Margin="20">
-            <TextBlock Text="Многоэтапная система (Группы + Плей-офф) - в разработке" 
-                       HorizontalAlignment="Center" VerticalAlignment="Center" 
-                       FontSize="20" Foreground="#9CA3AF"/>
-        </Grid>
+        <TabControl>
+            <TabItem Header="Таблицы групп">
+                <TabControl ItemsSource="{Binding Groups}">
+                    <TabControl.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Key}"/></DataTemplate>
+                    </TabControl.ItemTemplate>
+                    <TabControl.ContentTemplate>
+                        <DataTemplate><ContentControl Content="{Binding Value}"/></DataTemplate>
+                    </TabControl.ContentTemplate>
+                </TabControl>
+            </TabItem>
+            <TabItem Header="Места по итогам плей-офф">
+                <StackPanel Margin="16">
+                    <ItemsControl ItemsSource="{Binding Placements}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Margin="0,4">
+                                    <Run Text="{Binding Place, Mode=OneWay}"/><Run Text=". "/><Run Text="{Binding TeamName, Mode=OneWay}"/>
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </TabItem>
+        </TabControl>
     </DataTemplate>
     
 </ResourceDictionary>

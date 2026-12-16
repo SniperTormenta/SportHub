@@ -13,6 +13,7 @@ namespace SportHubBase.ViewModels
         private readonly IStorage _storage;
         private readonly IMatchService _matchService;
         private readonly ISportScoreStrategy _strategy;
+        private readonly Action<Match> _saveMatch;
 
         public MatchEditContext EditContext { get; }
         
@@ -53,7 +54,8 @@ namespace SportHubBase.ViewModels
 
         private readonly Guid _tournamentId;
 
-        public MatchDetailsViewModel(Match match, Guid tournamentId, IStorage storage, IMatchService matchService, ISportScoreStrategy strategy, bool canEdit)
+        public MatchDetailsViewModel(Match match, Guid tournamentId, IStorage storage, IMatchService matchService,
+            ISportScoreStrategy strategy, bool canEdit, Action<Match> saveMatch = null)
         {
             CanEdit = canEdit;
             _tournamentId = tournamentId;
@@ -61,6 +63,7 @@ namespace SportHubBase.ViewModels
             _storage = storage ?? throw new ArgumentNullException(nameof(storage));
             _matchService = matchService ?? throw new ArgumentNullException(nameof(matchService));
             _strategy = strategy ?? throw new ArgumentNullException(nameof(strategy));
+            _saveMatch = saveMatch;
 
             EditContext = _strategy.CreateEditContext(_match);
 
@@ -131,7 +134,7 @@ namespace SportHubBase.ViewModels
         {
             ErrorMessage = string.Empty;
 
-            if (MatchNumber.HasValue)
+            if (_saveMatch == null && MatchNumber.HasValue)
             {
                 var tournament = _storage.GetTournamentById(_tournamentId);
                 
@@ -146,6 +149,14 @@ namespace SportHubBase.ViewModels
             }
 
             if (!CanEdit || !ApplyEdit()) return;
+
+            try { _saveMatch?.Invoke(_match); }
+            catch (Exception ex)
+            {
+                SportHubBase.Services.ErrorLog.Write("Сохранение матча", ex);
+                ErrorMessage = SportHubBase.Services.ErrorLog.UserMessage(ex);
+                return;
+            }
 
             RequestClose?.Invoke();
         }

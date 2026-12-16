@@ -69,8 +69,8 @@
                         <WrapPanel x:Name="TournamentTypeRadioPanel" Margin="0,12,0,12" >
                             <RadioButton Content="Круговой"     IsChecked="True"  GroupName="TournamentType" Margin="0,0,32,8" Checked="RadioButton_Checked"/>
                             <RadioButton Content="Олимпийский"                   GroupName="TournamentType" Margin="0,0,32,8" Checked="RadioButton_Checked"/>
+                            <RadioButton Content="Групповой этап + плей-офф"    GroupName="TournamentType" Margin="0,0,32,8" Checked="RadioButton_Checked"/>
                             <RadioButton Content="Швейцарский"                   GroupName="TournamentType" Margin="0,0,32,8" Checked="RadioButton_Checked" Visibility="Hidden"/>
-                            <RadioButton Content="Многоэтапный"                  GroupName="TournamentType" Checked="RadioButton_Checked" Visibility="Hidden"/>
                         </WrapPanel>
 
                         <!-- Динамическое описание -->

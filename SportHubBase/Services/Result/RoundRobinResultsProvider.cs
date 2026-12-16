@@ -32,10 +32,6 @@ namespace SportHubBase.Services.Results
 
             data.SportType = tournament.SportType;
 
-            // Инициализируем стратегию подсчёта очков (она нужна для Compare и CalculatePoints)
-            // Фабрика сама разберётся по tournament.ScoringSystem / SportType
-            _scoringStrategy = ScoringStrategyFactory.GetStrategy(tournament);
-
             if (tournament.Teams == null || tournament.Teams.Count == 0)
             {
                 data.StatusMessage = "Команды ещё не добавлены.";
@@ -48,8 +44,18 @@ namespace SportHubBase.Services.Results
                 return data;
             }
 
+            return ComputeTable(tournament, schedule, tournament.Teams, seedGroups: false);
+        }
+
+        internal RoundRobinResultsData ComputeTable(Tournament tournament, ObservableCollection<Match> schedule,
+            IList<Team> teams, bool seedGroups)
+        {
+            var data = new RoundRobinResultsData { SportType = tournament.SportType };
+            if (teams.Count == 0) return data;
+            _scoringStrategy = ScoringStrategyFactory.GetStrategy(tournament);
+
             // 1. Создаём структуру таблицы (Rows)
-            var sortedTeams = tournament.Teams.ToList();
+            var sortedTeams = teams;
             int teamCount = sortedTeams.Count;
 
             // Заполняем HeaderNumbers (1..N)
@@ -149,7 +155,7 @@ namespace SportHubBase.Services.Results
                 .OrderBy(s => s, new ResultRowComparer(_scoringStrategy))
                 .ToList();
             
-            ApplyHeadToHeadTieBreaker(sortedStats, headToHead, _scoringStrategy);
+            ApplyHeadToHeadTieBreaker(sortedStats, headToHead, _scoringStrategy, seedGroups);
 
             // 5. Присвоение мест и формирование итогового списка Rows
             int place = 1;
@@ -164,7 +170,7 @@ namespace SportHubBase.Services.Results
                 var row = rows.First(r => r.TeamName == stats.TeamName);
                 
                 // Копируем подсчитанную статистику в строку отображения
-                row.Place = place;
+                row.Place = seedGroups ? i + 1 : place;
                 row.Wins = stats.Wins;
                 row.Losses = stats.Losses;
                 row.Draws = stats.Draws;
@@ -178,7 +184,7 @@ namespace SportHubBase.Services.Results
 
             }
 
-            foreach (var row in rows)
+            foreach (var row in seedGroups ? rows.OrderBy(r => r.Place).ToList() : rows)
             {
                 data.Rows.Add(row);
             }
@@ -281,7 +287,8 @@ namespace SportHubBase.Services.Results
             return dict;
         }
 
-        private static void ApplyHeadToHeadTieBreaker(List<ResultRow> sorted, Dictionary<string, Dictionary<string, int>> headToHead, IScoringStrategy strategy)
+        private static void ApplyHeadToHeadTieBreaker(List<ResultRow> sorted, Dictionary<string, Dictionary<string, int>> headToHead,
+            IScoringStrategy strategy, bool seedGroups)
         {
             for (int i = 0; i < sorted.Count; i++)
             {
@@ -312,6 +319,7 @@ namespace SportHubBase.Services.Results
 
                     for (int j = 0; j < group.Count; j++)
                         sorted[i + j] = group[j];
+                    if (seedGroups) i += group.Count - 1;
                 }
             }
         }

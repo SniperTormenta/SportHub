@@ -1,4 +1,4 @@
-﻿// ViewModels/TournamentViewModel.cs
+// ViewModels/TournamentViewModel.cs
 
 // Вынести текущий расчёт из UpdateResultsFromMatches() в VolleyballResultsCalculator.
 // Создать фабрику и интерфейс.
@@ -92,6 +92,7 @@ namespace SportHubBase.ViewModels
                     OnPropertyChanged(nameof(ShowLockOrganizerButton));
                     OnPropertyChanged(nameof(StorageStatusText));
                     OnPropertyChanged(nameof(CanEditRoundRobin));
+                    OnPropertyChanged(nameof(CanDrawGroups));
                 }
             }
         }
@@ -661,7 +662,7 @@ namespace SportHubBase.ViewModels
 
         /// Доступные типы турниров.
         
-        public List<string> AvailableTournamentTypes { get; } = new List<string> { "Круговой", "Плей-офф", "Швейцарка", "Группы + плей-офф" };
+        public List<string> AvailableTournamentTypes { get; } = new List<string> { "Круговой", "Плей-офф", "Швейцарка", GroupPlayoffFormat.Type };
 
         /// Доступные виды спорта.
         
@@ -702,6 +703,16 @@ namespace SportHubBase.ViewModels
         }
 
         public bool IsCustomScoring => CurrentTournament?.ScoringSystem == "Пользовательская";
+        public bool IsGroupPlayoff => GroupPlayoffFormat.AppliesTo(CurrentTournament);
+        public bool CanDrawGroups => IsGroupPlayoff && CanEdit && GroupPlayoffFormat.CanEditMatches(CurrentTournament);
+        public bool HasUndrawnTeams => CurrentTournament?.Bracket?.GroupStage is GroupStagePlan plan &&
+            CurrentTournament.Teams.Any(t => !t.IsBye && !plan.Groups.Any(g => g.Contains(t.Id)));
+        public string DrawGroupCount { get; set; }
+        public string DrawQualifiers { get; set; }
+        public string DrawClassificationRanks { get; set; }
+        public bool DrawBronze { get; set; }
+        public ICommand DrawGroupsCommand { get; }
+        public ICommand AddUndrawnTeamsCommand { get; }
 
         public string SelectedScoringSystem
         {
@@ -840,6 +851,8 @@ namespace SportHubBase.ViewModels
             }
 
             CanEdit = loadedCanEdit ?? _storage.IsTournamentEditable(CurrentTournament);
+            DrawGroupsCommand = new RelayCommand(_ => DrawGroups());
+            AddUndrawnTeamsCommand = new RelayCommand(_ => UpdateGroups(() => _operations.AddUndrawnTeams(CurrentTournament)));
 
             if (CurrentTournament != null && CurrentTournament.Teams != null)
             {
@@ -1198,6 +1211,7 @@ namespace SportHubBase.ViewModels
                     OnPropertyChanged(nameof(TournamentStatusText));
                     OnPropertyChanged(nameof(DatesText));
                     OnPropertyChanged(nameof(IsLive)); // Обновит индикатор Live
+                    OnPropertyChanged(nameof(CanDrawGroups));
                     
                     // Обновить состояние команды (кнопка станет неактивной)
                     (FinishTournamentCommand as RelayCommand)?.RaiseCanExecuteChanged();
@@ -1212,6 +1226,9 @@ namespace SportHubBase.ViewModels
             
             bool isFinished = string.Equals(CurrentTournament.Status, "Завершён", StringComparison.OrdinalIgnoreCase);
             if (isFinished) return false;
+
+            if (GroupPlayoffFormat.AppliesTo(CurrentTournament))
+                return CanEdit && GroupPlayoffFormat.IsComplete(CurrentTournament);
 
             // Проверяем, что есть матчи и все они сыграны
             if (ScheduleVM == null || ScheduleVM.TotalMatches == 0) return false;
@@ -1497,7 +1514,8 @@ namespace SportHubBase.ViewModels
             try
             {
                 // Сохраняем в хранилище
-                _operations.Save(CurrentTournament);
+                if (IsGroupPlayoff) _operations.SaveStageSettings(CurrentTournament);
+                else _operations.Save(CurrentTournament);
 
                 // Принудительный пересчёт
                 UpdateResultsFromMatches();
@@ -1788,6 +1806,25 @@ namespace SportHubBase.ViewModels
             if (parameter is Match match)
             {
                 var owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(x => x.IsActive);
+                if (GroupPlayoffFormat.AppliesTo(CurrentTournament))
+                {
+                    bool saved = false;
+                    var stageWindow = new MatchDetailsWindow(owner, match.CopyForEdit(), CurrentTournament.Id,
+                        _matchService, CanEdit && GroupPlayoffFormat.CanEditMatches(CurrentTournament), edited =>
+                        {
+                            _operations.SaveStageMatch(CurrentTournament, edited);
+                            saved = true;
+                        });
+                    stageWindow.ShowDialog();
+                    if (saved)
+                    {
+                        ScheduleVM.LoadMatches();
+                        UpdateResultsFromMatches();
+                        UpdateStatistics();
+                        (FinishTournamentCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                    }
+                    return;
+                }
                 var window = new MatchDetailsWindow(owner, match, CurrentTournament.Id, _matchService, CanEdit);
                 if (window.ShowDialog() == true && CanEdit)
                 {
@@ -1795,6 +1832,37 @@ namespace SportHubBase.ViewModels
                     UpdateStatistics();
                     _operations.Save(CurrentTournament);
                 }
+            }
+        }
+
+        private void DrawGroups()
+        {
+            if (!CanDrawGroups) return;
+            if (!int.TryParse(DrawGroupCount, out int groups) || !int.TryParse(DrawQualifiers, out int qualifiers) ||
+                !int.TryParse(DrawClassificationRanks, out int classificationRanks))
+            {
+                MessageBox.Show("Укажите целые числа в настройках групп.", "Жеребьёвка");
+                return;
+            }
+            if (CurrentTournament.Matches.Count > 0 &&
+                MessageBox.Show("Новая жеребьёвка заменит текущее расписание и его результаты. Продолжить?",
+                    "Жеребьёвка", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+            UpdateGroups(() => _operations.DrawGroups(CurrentTournament, groups, qualifiers, DrawBronze, classificationRanks));
+        }
+
+        private void UpdateGroups(Action update)
+        {
+            if (!CanDrawGroups) return;
+            try
+            {
+                update();
+                Bracket = CurrentTournament.Bracket;
+                ScheduleVM.LoadMatches();
+                OnPropertyChanged(nameof(HasUndrawnTeams));
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ErrorLog.UserMessage(ex), "Не удалось сформировать группы", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
         }
 
@@ -1934,6 +2002,18 @@ namespace SportHubBase.ViewModels
             }
 
             OnPropertyChanged(nameof(ScheduleVM));
+            OnPropertyChanged(nameof(IsGroupPlayoff));
+            OnPropertyChanged(nameof(CanDrawGroups));
+            OnPropertyChanged(nameof(HasUndrawnTeams));
+            var groupPlan = CurrentTournament.Bracket?.GroupStage;
+            DrawGroupCount = (groupPlan?.Groups.Count ?? Math.Max(1, Math.Min(2, CurrentTournament.Teams.Count / 2))).ToString();
+            DrawQualifiers = (groupPlan?.Qualifiers ?? 2).ToString();
+            DrawClassificationRanks = (groupPlan?.ClassificationRanks ?? 0).ToString();
+            DrawBronze = groupPlan?.Bronze ?? false;
+            OnPropertyChanged(nameof(DrawGroupCount));
+            OnPropertyChanged(nameof(DrawQualifiers));
+            OnPropertyChanged(nameof(DrawClassificationRanks));
+            OnPropertyChanged(nameof(DrawBronze));
         }
     }
 }

@@ -205,6 +205,13 @@ namespace SportHubBase.Models
 
         public event PropertyChangedEventHandler PropertyChanged;
 
+        internal Match CopyForEdit()
+        {
+            var copy = (Match)MemberwiseClone();
+            copy.PropertyChanged = null;
+            return copy;
+        }
+
         private int _updateDepth;
         private bool _pendingNotification;
         public IDisposable BeginUpdate()

@@ -73,6 +73,15 @@ namespace SportHubBase.Services.Export
 
             // Таблица результатов (стендинги)
             exportModel.Standings = ExtractStandings(resultsData, tournament);
+            if (resultsData is MultiStageResultsData groups)
+            {
+                exportModel.GroupStandings = groups.Groups.ToDictionary(g => g.Key, g => ExtractStandings(g.Value, tournament));
+                var ids = tournament.Teams.ToDictionary(t => t.Name, t => t.Id);
+                exportModel.Standings = groups.Placements.Select(p => new ExportStandingRow
+                {
+                    Place = p.Place, TeamName = p.TeamName, TeamId = ids[p.TeamName]
+                }).ToList();
+            }
 
             // Статистика
             exportModel.Statistics = ExtractStatistics(statistics, tournament.SportType);

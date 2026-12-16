@@ -312,6 +312,9 @@ namespace SportHubBase.Models.Export
         [JsonProperty("standings")]
         public List<ExportStandingRow> Standings { get; set; } = new List<ExportStandingRow>();
 
+        [JsonProperty("groupStandings", NullValueHandling = NullValueHandling.Ignore)]
+        public Dictionary<string, List<ExportStandingRow>> GroupStandings { get; set; }
+
         [JsonProperty("statistics")]
         public ExportStatistics Statistics { get; set; } = new ExportStatistics();
 

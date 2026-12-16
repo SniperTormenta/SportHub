@@ -1,4 +1,4 @@
-﻿using SportHubBase.Interfaces;
+using SportHubBase.Interfaces;
 using SportHubBase.Models;
 using SportHubBase.Services.Scheduling;
 using System;
@@ -209,9 +209,16 @@ namespace SportHubBase.ViewModels
 
         public void LoadMatches()
         {
+            foreach (var match in Matches) match.PropertyChanged -= Match_PropertyChanged;
             Matches.Clear();
             Rounds.Clear();
             ScheduleMessage = string.Empty;
+
+            if (GroupPlayoffFormat.AppliesTo(_tournament))
+            {
+                LoadStageMatches();
+                return;
+            }
 
             if (_tournament.Teams == null || _tournament.Teams.Count < 2)
             {
@@ -369,6 +376,21 @@ namespace SportHubBase.ViewModels
 
             FilteredMatches.Refresh(); // Принудительно обновляем View, чтобы UI отобразил новые матчи
             OnPropertyChanged(nameof(IsGroupedView));
+            UpdateStats();
+        }
+
+        private void LoadStageMatches()
+        {
+            GroupPlayoffFormat.UpgradeLegacy(_tournament);
+            ScheduleMessage = GroupPlayoffFormat.ScheduleMessage(_tournament);
+            var names = GroupPlayoffFormat.RoundNames(_tournament);
+            FilteredMatches.GroupDescriptions.Clear();
+            FilteredMatches.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Match.RoundName)));
+            foreach (var match in _tournament.Matches.OrderBy(m => m.Round < 0).ThenBy(m => Math.Abs((long)m.Round)).ThenBy(m => m.MatchNumber))
+            {
+                match.RoundName = names.TryGetValue(match.Round, out var name) ? name : $"Этап {match.Round}";
+                Matches.Add(match);
+            }
             UpdateStats();
         }
 

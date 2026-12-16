@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using Newtonsoft.Json;
 using System.Collections.Generic;
 using System.Linq;
+using System;
 
 namespace SportHubBase.Models
 {
@@ -12,6 +13,9 @@ namespace SportHubBase.Models
     /// </summary>
     public class TournamentBracket
     {
+        [JsonProperty("groupStage", NullValueHandling = NullValueHandling.Ignore)]
+        public GroupStagePlan GroupStage { get; set; }
+
         [JsonProperty("preserveStructure")]
         public bool PreserveStructure { get; set; }
 
@@ -107,5 +111,13 @@ namespace SportHubBase.Models
                 }
             }
         }
+    }
+
+    public sealed class GroupStagePlan
+    {
+        public List<List<Guid>> Groups { get; set; } = new List<List<Guid>>();
+        public int Qualifiers { get; set; } = 2;
+        public bool Bronze { get; set; }
+        public int ClassificationRanks { get; set; }
     }
 }
