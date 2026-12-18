@@ -44,7 +44,7 @@
                       HorizontalScrollBarVisibility="Auto"
                       VerticalScrollBarVisibility="Auto">
             <Border x:Name="PreviewRoot"
-                    Background="#F6F7F8"
+                    Background="White" Padding="24"
                     HorizontalAlignment="Left"
                     VerticalAlignment="Top">
                 <StackPanel>

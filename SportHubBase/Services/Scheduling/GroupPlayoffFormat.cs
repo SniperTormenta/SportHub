@@ -125,6 +125,13 @@ namespace SportHubBase.Services.Scheduling
 
         public static List<Match> Rebuild(Tournament tournament, List<Match> matches) => Project(tournament, matches, true).Matches;
 
+        public static List<PlayoffCard> Preview(Tournament tournament)
+        {
+            var cards = new List<PlayoffCard>();
+            Project(tournament, tournament.Matches, false, cards);
+            return cards;
+        }
+
         public static Dictionary<int, string> RoundNames(Tournament tournament) =>
             Project(tournament, tournament.Matches, false).Names;
 
@@ -142,7 +149,7 @@ namespace SportHubBase.Services.Scheduling
         }
 
         private static (List<Match> Matches, Dictionary<int, string> Names, Dictionary<int, int> Places) Project(
-            Tournament tournament, List<Match> previous, bool rebuild)
+            Tournament tournament, List<Match> previous, bool rebuild, List<PlayoffCard> cards = null)
         {
             var next = previous.Where(m => m.Round > 0).ToList();
             var names = new Dictionary<int, string>();
@@ -153,7 +160,8 @@ namespace SportHubBase.Services.Scheduling
             var teams = tournament.Teams.ToDictionary(t => t.Id);
             var groups = plan.Groups.Select(g => g.Where(teams.ContainsKey).ToList()).ToList();
             for (int i = 0; i < groups.Count; i++) names.Add(i + 1, GroupName(i));
-            if (next.Any(m => !HasResult(m)))
+            bool pending = next.Any(m => !HasResult(m));
+            if (pending && cards == null)
             {
                 if (rebuild && previous.Any(m => m.Round < 0 && HasStarted(m)))
                     throw new InvalidOperationException("Есть сыгранные матчи плей-офф. Сначала очистите их результаты.");
@@ -161,7 +169,7 @@ namespace SportHubBase.Services.Scheduling
             }
 
             var ids = tournament.Teams.ToDictionary(t => t.Name, t => t.Id, StringComparer.OrdinalIgnoreCase);
-            var ranked = GroupResults(tournament, next).Values.Select(g => g.Rows.Select(r => ids[r.TeamName]).ToList()).ToList();
+            var ranked = pending ? groups : GroupResults(tournament, next).Values.Select(g => g.Rows.Select(r => ids[r.TeamName]).ToList()).ToList();
             int largestGroup = ranked.Select(g => g.Count).DefaultIfEmpty().Max();
             var existing = previous.Where(m => m.Round < 0).ToDictionary(m => m.Round);
             int round = 0;
@@ -203,14 +211,31 @@ namespace SportHubBase.Services.Scheduling
                     order = order.SelectMany(seed => new[] { seed, size - 1 - seed }).ToList();
                 }
                 var slots = order.Select(seed => (Active: seed < seeds.Count,
-                    Winner: seed < seeds.Count ? (Guid?)seeds[seed] : null, Loser: (Guid?)null)).ToList();
+                    Winner: !pending && seed < seeds.Count ? (Guid?)seeds[seed] : null, Loser: (Guid?)null)).ToList();
+                int column = 0;
+                void AddCard(string title, int index, Guid? a, Guid? b, Match game, bool third = false)
+                {
+                    if (cards == null) return;
+                    var winner = Winner(game);
+                    cards.Add(new PlayoffCard
+                    {
+                        Cup = firstPlace, Column = column, Index = index, Title = title, Bronze = third,
+                        Home = a.HasValue ? teams[a.Value].Name : null,
+                        Away = b.HasValue ? teams[b.Value].Name : null,
+                        Left = game?.Score?.Left.ToString(), Right = game?.Score?.Right.ToString(),
+                        Number = game?.MatchNumber, Winner = !winner.HasValue ? 0 : winner == a ? 1 : 2
+                    });
+                }
                 while (slots.Count > 1)
                 {
                     bool final = slots.Count == 2;
                     string label = final ? firstPlace == 1 ? "Финал" : $"Матч за {firstPlace}-е место"
                         : firstPlace == 1 ? StageLabel(slots.Count) : $"Плей-офф за {firstPlace}-е место · {StageLabel(slots.Count)}";
                     if (final && bronze && seeds.Count >= 4)
-                        Resolve("Матч за 3-е место", slots[0].Loser, slots[1].Loser, 3);
+                    {
+                        var third = Resolve("Матч за 3-е место", slots[0].Loser, slots[1].Loser, 3);
+                        AddCard("За 3-е место", 0, slots[0].Loser, slots[1].Loser, third, true);
+                    }
 
                     var following = new List<(bool Active, Guid? Winner, Guid? Loser)>();
                     for (int i = 0; i < slots.Count; i += 2)
@@ -223,8 +248,10 @@ namespace SportHubBase.Services.Scheduling
                             continue;
                         }
                         var match = Resolve(label, left.Winner, right.Winner, final ? (int?)firstPlace : null);
+                        AddCard(label, i / 2, left.Winner, right.Winner, match);
                         following.Add((true, Winner(match), Loser(match)));
                     }
+                    column++;
                     slots = following;
                 }
             }

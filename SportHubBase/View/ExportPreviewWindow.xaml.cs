@@ -64,7 +64,14 @@ namespace SportHubBase.View
             var rtb = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
             rtb.Render(dv);
 
-            string safeFileName = string.Format("{0} - {1}", _viewModel.TournamentName, _viewModel.TableTitle);
+            string title = _viewModel.TableTitle;
+            if (_viewModel.ResultsData is Services.Results.Data.MultiStageResultsData mixed)
+            {
+                title = mixed.SectionIndex == 0 ? mixed.Cups.Keys.ElementAtOrDefault(mixed.CupIndex)
+                    : mixed.SectionIndex == 1 ? mixed.Groups.Keys.ElementAtOrDefault(mixed.GroupIndex)
+                    : "Итоговые места";
+            }
+            string safeFileName = string.Format("{0} - {1}", _viewModel.TournamentName, title);
             foreach (char invalidChar in Path.GetInvalidFileNameChars())
             {
                 safeFileName = safeFileName.Replace(invalidChar, '_');

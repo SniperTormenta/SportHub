@@ -63,7 +63,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBox x:Name="ServerAddressTextBox" Height="42" Padding="12,0"
                              TextAlignment="Left" HorizontalContentAlignment="Left" FontWeight="Normal"
-                             VerticalContentAlignment="Center" FontSize="14" Text="localhost"
+                             VerticalContentAlignment="Center" FontSize="14"
                              BorderBrush="#CBD5E1" BorderThickness="1" Margin="0,0,12,0"
                              AutomationProperties.Name="Адрес сервера"
                              TextChanged="ServerAddressTextBox_TextChanged"/>

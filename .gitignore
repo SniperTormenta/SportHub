@@ -369,3 +369,5 @@ FodyWeavers.xsd
 .env
 .env.*
 !.env.example
+/SportHubBase/build_log*.txt
+/SportHubBase/build_errors.txt

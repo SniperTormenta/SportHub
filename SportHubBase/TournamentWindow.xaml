@@ -691,10 +691,10 @@
                                HorizontalAlignment="Center"/>
 
                     <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                        <ContentControl Content="{Binding CurrentResults}" 
+                        <ContentControl Content="{Binding CurrentResults}"
                                         HorizontalAlignment="Left" 
                                         VerticalAlignment="Top" 
-                                        Margin="0,0,40,40"/>
+                                        Margin="0,0,12,16"/>
                     </ScrollViewer>
 
                     <Border Grid.Row="2" Padding="0,16,0,0" Margin="0,8,0,0" BorderBrush="#E5E7EB" BorderThickness="0,1,0,0">

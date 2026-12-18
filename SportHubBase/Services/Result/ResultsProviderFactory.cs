@@ -57,6 +57,7 @@ namespace SportHubBase.Services.Results
             {
                 SportType = tournament.SportType,
                 StatusMessage = tournament.Bracket?.GroupStage == null ? "Группы ещё не сформированы." : null,
+                Cards = GroupPlayoffFormat.Preview(tournament),
                 Groups = GroupPlayoffFormat.GroupResults(tournament, schedule),
                 Placements = GroupPlayoffFormat.Placements(tournament, tournament.Matches).OrderBy(p => p.Key)
                     .Select(p => new ResultRow { Place = p.Key, TeamName = teams[p.Value].Name }).ToList()

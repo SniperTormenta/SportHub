@@ -392,18 +392,78 @@
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type data:MultiStageResultsData}">
-        <TabControl>
+        <TabControl SelectedIndex="{Binding SectionIndex, Mode=TwoWay}" Background="White" BorderThickness="0" Padding="0,12,0,0" FontSize="14">
+            <TabControl.Resources>
+                <Style TargetType="TabItem">
+                    <Setter Property="Padding" Value="18,9"/>
+                    <Setter Property="Foreground" Value="#52647C"/>
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="TabItem">
+                                <Border x:Name="Pill" Padding="{TemplateBinding Padding}" Margin="0,0,6,0" CornerRadius="8" Background="#EDF2F8">
+                                    <ContentPresenter ContentSource="Header"/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsSelected" Value="True">
+                                        <Setter TargetName="Pill" Property="Background" Value="#204DB2"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </TabControl.Resources>
+            <TabItem Header="Плей-офф">
+                <TabControl ItemsSource="{Binding Cups}" SelectedIndex="{Binding CupIndex, Mode=TwoWay}"
+                            BorderThickness="0" Background="White" Padding="0,14,0,0">
+                    <TabControl.ItemTemplate>
+                        <DataTemplate><TextBlock Text="{Binding Key}" FontWeight="SemiBold"/></DataTemplate>
+                    </TabControl.ItemTemplate>
+                    <TabControl.ContentTemplate>
+                        <DataTemplate><View:TournamentBracketControl DataContext="{Binding Value}"/></DataTemplate>
+                    </TabControl.ContentTemplate>
+                </TabControl>
+            </TabItem>
             <TabItem Header="Таблицы групп">
-                <TabControl ItemsSource="{Binding Groups}">
+                <TabControl ItemsSource="{Binding Groups}" SelectedIndex="{Binding GroupIndex, Mode=TwoWay}" Background="White" BorderThickness="0" Padding="0,14,0,0">
                     <TabControl.ItemTemplate>
                         <DataTemplate><TextBlock Text="{Binding Key}"/></DataTemplate>
                     </TabControl.ItemTemplate>
                     <TabControl.ContentTemplate>
-                        <DataTemplate><ContentControl Content="{Binding Value}"/></DataTemplate>
+                        <DataTemplate>
+                            <DataGrid ItemsSource="{Binding Value.Rows}" AutoGenerateColumns="False" IsReadOnly="True"
+                                      HeadersVisibility="Column" GridLinesVisibility="None" BorderThickness="0"
+                                      RowHeight="48" RowBackground="White" Background="White" AlternatingRowBackground="#F8FAFD" Foreground="#203557" CanUserSortColumns="False">
+                                <DataGrid.Resources>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="VerticalAlignment" Value="Center"/>
+                                        <Setter Property="Margin" Value="10,0"/>
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                    </Style>
+                                </DataGrid.Resources>
+                                <DataGrid.ColumnHeaderStyle>
+                                    <Style TargetType="DataGridColumnHeader">
+                                        <Setter Property="Background" Value="#EFF4FB"/>
+                                        <Setter Property="Foreground" Value="#304567"/>
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                        <Setter Property="Padding" Value="10,12"/>
+                                    </Style>
+                                </DataGrid.ColumnHeaderStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Место" Width="100" Binding="{Binding Place}" />
+                                    <DataGridTextColumn Header="Команда" Width="290" Binding="{Binding TeamName}" />
+                                    <DataGridTextColumn Header="Победы" Width="100" Binding="{Binding Wins}" />
+                                    <DataGridTextColumn Header="Ничьи" Width="100" Binding="{Binding Draws}" />
+                                    <DataGridTextColumn Header="Поражения" Width="130" Binding="{Binding Losses}" />
+                                    <DataGridTextColumn Header="Очки" Width="100" Binding="{Binding Points}" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DataTemplate>
                     </TabControl.ContentTemplate>
                 </TabControl>
             </TabItem>
-            <TabItem Header="Места по итогам плей-офф">
+            <TabItem Header="Итоговые места">
                 <StackPanel Margin="16">
                     <ItemsControl ItemsSource="{Binding Placements}">
                         <ItemsControl.ItemTemplate>

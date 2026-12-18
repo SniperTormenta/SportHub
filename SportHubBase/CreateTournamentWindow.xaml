@@ -164,7 +164,7 @@
                             <StackPanel x:Name="RemoteSettingsPanel" Visibility="Collapsed" Margin="0,16,0,0">
                                 <StackPanel Margin="0,0,0,12">
                                     <TextBlock Text="Адрес сервера *" FontWeight="SemiBold" FontSize="13" Foreground="#334155"/>
-                                    <TextBox x:Name="ServerAddressTextBox" Text="localhost" Height="36" Margin="0,6,0,0" Padding="10,0" VerticalContentAlignment="Center"/>
+                                    <TextBox x:Name="ServerAddressTextBox" Height="36" Margin="0,6,0,0" Padding="10,0" VerticalContentAlignment="Center"/>
                                     <TextBlock Text="Для PostgreSQL — выданный HTTPS-адрес API. Введите существующую серверную учётную запись с правом создания турниров." TextWrapping="Wrap" Foreground="#94A3B8" FontSize="11" Margin="0,4,0,0"/>
                                 </StackPanel>
 

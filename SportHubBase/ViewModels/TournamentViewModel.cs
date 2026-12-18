@@ -1290,12 +1290,12 @@ namespace SportHubBase.ViewModels
                 .OfType<TournamentWindow>()
                 .FirstOrDefault(w => w.IsActive);
 
-            if (currentWindow != null && CurrentTournament != null && CurrentResults is RoundRobinResultsData rrData)
+            if (currentWindow != null && CurrentTournament != null && CurrentResults != null)
             {
                 var exportViewModel = new ExportPreviewViewModel(
                     CurrentTournament.Name,
-                    "Таблица результатов",
-                    rrData,
+                    CurrentResults is OlympicBracketResultsData ? "Плей-офф" : "Результаты",
+                    CurrentResults is MultiStageResultsData mixed ? mixed.ForPreview() : CurrentResults,
                     _imageEncoderFactory);
 
                 var exportWindow = new View.ExportPreviewWindow(currentWindow, exportViewModel);
@@ -1303,7 +1303,7 @@ namespace SportHubBase.ViewModels
             }
             else
             {
-                MessageBox.Show("Экспорт поддерживается только для круговой системы с наличием результатов.", "Информация", MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show("Нет результатов для экспорта.", "Информация", MessageBoxButton.OK, MessageBoxImage.Information);
             }
         }
 

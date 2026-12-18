@@ -1,0 +1,11 @@
+﻿{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "SportHub",
+    "type": "clr",
+    "request": "launch",
+    "preLaunchTask": "SportHub: сборка",
+    "program": "${workspaceFolder}/SportHubBase/bin/Debug/SportHubBase.exe",
+    "cwd": "${workspaceFolder}/SportHubBase/bin/Debug"
+  }]
+}

@@ -1,0 +1,21 @@
+﻿{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "SportHub: сборка",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/.vscode/build.ps1"],
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "SportHub: собрать и запустить",
+      "type": "process",
+      "dependsOn": "SportHub: сборка",
+      "command": "${workspaceFolder}/SportHubBase/bin/Debug/SportHubBase.exe",
+      "options": { "cwd": "${workspaceFolder}/SportHubBase/bin/Debug" },
+      "problemMatcher": []
+    }
+  ]
+}

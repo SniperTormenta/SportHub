@@ -516,6 +516,34 @@ internal static class Program
         var result = (MultiStageResultsData)resultFactory.GetProvider(tournament)
             .ComputeResults(tournament, new ObservableCollection<Match>(tournament.Matches));
         Check(result.Groups.Count == 2 && result.Groups.Values.All(g => g.Rows.Count == 4) && result.Placements.Count == 6);
+        Check(result.Cards.Count == 5 && result.Cards.Count(c => c.Bronze) == 1
+            && result.Cards.All(c => c.Winner != 0 && c.Number.HasValue));
+        var board = new SportHubBase.View.TournamentBracketControl { DataContext = result.Cards };
+        board.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        Check(board.DesiredSize.Width > 500 && board.DesiredSize.Height > 400);
+        Check(result.Cups.Values.Select(c => c.Count).SequenceEqual(new[] { 5, 4, 1 }));
+        var preview = result.ForPreview();
+        preview.CupIndex = 2;
+        Check(result.CupIndex == 0);
+        var exportWindow = new SportHubBase.View.ExportPreviewWindow(null,
+            new SportHubBase.ViewModels.ExportPreviewViewModel("Кубок", "Результаты", preview,
+                new SportHubBase.Services.Export.ImageEncoderStrategyFactory()));
+        var single = (System.Windows.FrameworkElement)exportWindow.FindName("PreviewRoot");
+        single.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+        single.Arrange(new System.Windows.Rect(single.DesiredSize));
+        single.UpdateLayout();
+        Check(preview.CupIndex == 2);
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap((int)single.ActualWidth,
+            (int)single.ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(single);
+        using (var png = new MemoryStream())
+        {
+            new SportHubBase.Services.Export.PngImageEncoderStrategy().Encode(bitmap, png);
+            png.Position = 0;
+            var image = System.Windows.Media.Imaging.BitmapFrame.Create(png);
+            Check(image.PixelHeight > 120 && image.PixelHeight < board.DesiredSize.Height);
+        }
+        exportWindow.Close();
         Check(GroupPlayoffFormat.Placements(tournament, tournament.Matches).OrderBy(p => p.Key)
             .Select(p => p.Value).SequenceEqual(new[] { a[0], a[1], b[0], b[1], a[2], b[2] }));
         var export = new TournamentJsonExportService().BuildExportModel(tournament, result, null);

@@ -13,7 +13,7 @@ namespace SportHubBase.ViewModels
 
         public string TournamentName { get; }
         public string TableTitle { get; }
-        public RoundRobinResultsData ResultsData { get; }
+        public ResultsData ResultsData { get; }
         public IImageEncoderStrategyFactory EncoderFactory => _encoderFactory;
         public RelayCommand CloseCommand { get; }
 
@@ -22,7 +22,7 @@ namespace SportHubBase.ViewModels
         public ExportPreviewViewModel(
             string tournamentName,
             string tableTitle,
-            RoundRobinResultsData resultsData,
+            ResultsData resultsData,
             IImageEncoderStrategyFactory encoderFactory)
         {
             TournamentName = tournamentName ?? "Турнир";

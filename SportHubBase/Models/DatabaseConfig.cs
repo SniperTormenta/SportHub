@@ -10,6 +10,6 @@ namespace SportHubBase.Models
         public static string SqlConnectionString { get; set; } = "";
 
         // Последний использованный адрес SQL Server по умолчанию
-        public static string SqlServerAddress { get; set; } = "localhost";
+        public static string SqlServerAddress { get; set; } = string.Empty;
     }
 }
