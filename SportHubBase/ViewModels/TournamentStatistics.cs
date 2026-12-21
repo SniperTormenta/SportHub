@@ -21,6 +21,10 @@ namespace SportHubBase.ViewModels
         public int TotalMatches { get; set; }
         public int PlayedMatches { get; set; }
         public int RemainingMatches { get; set; }
+        public long? TotalSets { get; set; }
+        public int StraightWins { get; set; }
+        public long? TotalBalls { get; set; }
+        public string ClosestSet { get; set; } = "—";
         public int FiveSetMatches { get; set; } // Количество пятисетовок (3:2 или 2:3)
         public string MostProductiveMatch { get; set; } = "—"; // Самый результативный матч
         public int TechnicalDefeatsCount { get; set; } // Количество технических поражений

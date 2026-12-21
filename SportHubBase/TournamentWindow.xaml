@@ -686,633 +686,494 @@
             </TabItem>
 
             <TabItem Header="Статистика" Style="{StaticResource TailwindTabItem}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,32,0,0">
-                    <StackPanel>
-                    <TextBlock Text="Статистика для этого вида спорта пока не реализована." Margin="40,0,40,24" FontSize="16" Foreground="#64748B" TextWrapping="Wrap">
+                <Grid x:Name="StatsOverview" Margin="40,24,40,16" UseLayoutRounding="True"
+                      TextElement.FontSize="14" TextElement.FontWeight="Normal" TextElement.Foreground="#111418">
+                    <Grid.Resources>
+                        <Style x:Key="EmptyListNote" TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="#617589"/>
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource Self}}" Value="0">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                        <Style x:Key="MetricValue" TargetType="TextBlock">
+                            <Setter Property="FontSize" Value="24"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                            <Setter Property="Margin" Value="0,4,0,0"/>
+                        </Style>
+                        <Style x:Key="FormStrip" TargetType="ItemsControl">
+                            <Setter Property="ItemsPanel">
+                                <Setter.Value>
+                                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Setter Property="ItemTemplate">
+                                <Setter.Value>
+                                    <DataTemplate>
+                                        <Border x:Name="Mark" Width="28" Height="28" Margin="6,0,0,0" CornerRadius="6" Background="#F1F5F9">
+                                            <TextBlock x:Name="Symbol" Text="Н" VerticalAlignment="Center" HorizontalAlignment="Center" FontWeight="SemiBold"/>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding}" Value="W">
+                                                <Setter TargetName="Symbol" Property="Text" Value="В"/>
+                                                <Setter TargetName="Symbol" Property="Foreground" Value="#0369A1"/>
+                                                <Setter TargetName="Mark" Property="Background" Value="#E0F2FE"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding}" Value="L">
+                                                <Setter TargetName="Symbol" Property="Text" Value="П"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding}" Value=" ">
+                                                <Setter TargetName="Mark" Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </Setter.Value>
+                            </Setter>
+                            <Style.Triggers>
+                                <Trigger Property="HasItems" Value="False">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ItemsControl">
+                                                <TextBlock Text="Нет матчей" Foreground="#617589"/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Grid.Resources>
+                    <TextBlock Text="Статистика для этого вида спорта пока недоступна." Foreground="#617589">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding Statistics.IsSupported}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding Statistics.IsSupported}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <Grid Margin="40,0,40,40" Visibility="{Binding Statistics.IsSupported, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <Border Grid.Row="0" Background="White" CornerRadius="12" Padding="20" Margin="0,0,0,24" BorderBrush="#E5E7EB" BorderThickness="1">
-                            <UniformGrid Rows="1">
-                                <StackPanel Margin="0,0,16,0">
-                                    <TextBlock Text="Сыграно матчей" FontSize="13" Foreground="#6B7280"/>
-                                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                        <TextBlock Text="{Binding Statistics.PlayedMatches}" FontSize="24" FontWeight="Bold" Foreground="#111418"/>
-                                        <TextBlock Text="/" FontSize="24" FontWeight="Bold" Foreground="#9CA3AF" Margin="4,0"/>
-                                        <TextBlock Text="{Binding Statistics.TotalMatches}" FontSize="24" FontWeight="Bold" Foreground="#9CA3AF"/>
-                                    </StackPanel>
-                                </StackPanel>
-
-                                <StackPanel Margin="16,0">
-                                    <TextBlock Text="Осталось матчей" FontSize="13" Foreground="#6B7280"/>
-                                    <TextBlock Text="{Binding Statistics.RemainingMatches}" FontSize="24" FontWeight="Bold" Foreground="#F59E0B" Margin="0,4,0,0"/>
-                                </StackPanel>
-
-                                <StackPanel Margin="16,0">
-                                    <TextBlock Text="Количество пятисетовиков" FontSize="13" Foreground="#6B7280"/>
-                                    <TextBlock Text="{Binding Statistics.FiveSetMatches}" FontSize="24" FontWeight="Bold" Foreground="#10B981" Margin="0,4,0,0"/>
-                                </StackPanel>
-
-                                <StackPanel Margin="16,0">
-                                    <TextBlock Text="Мячей за матч в среднем" FontSize="13" Foreground="#6B7280"
-                                               ToolTip="Сумма мячей обеих команд / число сыгранных матчей с указанным счётом по мячам. BYE и технические поражения исключены."/>
-                                    <TextBlock Text="{Binding Statistics.AvgGoals}" FontSize="24" FontWeight="Bold" Foreground="#6366F1" Margin="0,4,0,0"/>
-                                </StackPanel>
-                            </UniformGrid>
-                        </Border>
-
-                        <Border Grid.Row="1" CornerRadius="12" Margin="0,0,0,24">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                    <GradientStop Color="#28c08e" Offset="0.0"/>
-                                    <GradientStop Color="#27b091" Offset="0.5"/>
-                                    <GradientStop Color="#269f94" Offset="1.0"/>
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Border Padding="24">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <Border Grid.Column="0" Width="48" Height="48" CornerRadius="24" Background="White" Margin="0,0,16,0">
-                                        <TextBlock Text="♛" FontSize="24" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#059669"/>
+                    <DockPanel Visibility="{Binding Statistics.IsSupported, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+                            <Button DockPanel.Dock="Right" Content="Экспорт в Excel" Command="{Binding ExportResultsExcelCommand}"
+                                    Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    Style="{StaticResource AddTeamButtonStyle}" Height="40" FontWeight="SemiBold"/>
+                            <TextBlock Text="Обзор турнира" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel DataContext="{Binding Statistics}">
+                                <UniformGrid Columns="4" Margin="-8,0">
+                                    <Border Style="{StaticResource OverviewPanel}" Margin="8,0">
+                                        <Grid>
+                                            <Border Background="#EFF6FF" Width="36" Height="36" CornerRadius="10"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Top">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE823;" Foreground="#137FEC"
+                                                           FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="Сыграно матчей" Foreground="#617589"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding PlayedMatches}" Style="{StaticResource MetricValue}"/>
+                                                    <TextBlock Text="{Binding TotalMatches, StringFormat='из {0}'}" Margin="8,0,0,3" VerticalAlignment="Bottom" Foreground="#617589"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding RemainingMatches, StringFormat='Осталось: {0}'}" Language="ru-RU"
+                                                           Foreground="#617589" FontSize="12" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
                                     </Border>
-
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock Text="ТЕКУЩИЙ ЛИДЕР" FontSize="12" FontWeight="Bold" Foreground="#D1FAE5"/>
-                                        <TextBlock Text="{Binding Statistics.LeaderName}" FontSize="24" FontWeight="Bold" Foreground="White" Margin="0,2,0,0"/>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <StackPanel Margin="0,0,24,0" HorizontalAlignment="Right">
-                                            <TextBlock Text="Очки" FontSize="12" Foreground="#D1FAE5" HorizontalAlignment="Right"/>
-                                            <TextBlock Text="{Binding Statistics.LeaderPoints}" FontSize="24" FontWeight="Bold" Foreground="White" HorizontalAlignment="Right"/>
-                                        </StackPanel>
-                                        <StackPanel HorizontalAlignment="Right">
-                                            <TextBlock Text="Форма" FontSize="12" Foreground="#D1FAE5" HorizontalAlignment="Right"/>
-                                            <TextBlock Text="{Binding Statistics.LeaderForm}" FontSize="18" FontWeight="SemiBold" Foreground="White" HorizontalAlignment="Right"
-                                            FontFamily="Consolas, Monospace"/>
-                                        </StackPanel>
-                                    </StackPanel>
-                                </Grid>
-                            </Border>
-                        </Border>
-
-                        <Grid Grid.Row="2">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="24"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <Border Grid.Column="0" Background="White" CornerRadius="12" Padding="20" VerticalAlignment="Top" BorderBrush="#E5E7EB" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="Топ-5 MVP" FontSize="16" FontWeight="Bold" Foreground="#111418" Margin="0,0,0,16"/>
-
-                                    <ItemsControl ItemsSource="{Binding Statistics.TopMvps}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Grid Margin="0,0,0,12">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="32"/>
-                                                        <ColumnDefinition Width="*"/>
-                                                        <ColumnDefinition Width="Auto"/>
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <Border Grid.Column="0" Width="32" Height="32" CornerRadius="16" Background="#F3F4F6">
-                                                        <TextBlock Text="{Binding PlayerName, StringFormat='{}{0:0}'}" TextTrimming="CharacterEllipsis" 
-                                                       HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Foreground="#6B7280" FontSize="12"/>
-                                                    </Border>
-
-                                                    <StackPanel Grid.Column="1" Margin="12,0">
-                                                        <TextBlock Text="{Binding PlayerName}" FontWeight="SemiBold" FontSize="14" Foreground="#111418"/>
-                                                        <TextBlock Text="{Binding TeamName}" FontSize="12" Foreground="#6B7280"/>
-                                                    </StackPanel>
-
-                                                    <Border Grid.Column="2" Background="#EFF6FF" CornerRadius="6" Padding="8,4">
-                                                        <TextBlock Text="{Binding Count, StringFormat='{}{0} MVP'}" FontSize="12" FontWeight="Bold" Foreground="#1D4ED8"/>
-                                                    </Border>
-                                                </Grid>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-
-                                    <TextBlock Text="Данные собираются на основе карточек матчей" FontSize="11" Foreground="#9CA3AF" Margin="0,8,0,0" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Border>
-
-                            <Border Grid.Column="2" Background="White" CornerRadius="12" Padding="20" VerticalAlignment="Top" BorderBrush="#E5E7EB" BorderThickness="1">
-                                <StackPanel>
-                                    <TextBlock Text="Последние матчи" FontSize="16" FontWeight="Bold" Foreground="#111418" Margin="0,0,0,16"/>
-
-                                    <ItemsControl ItemsSource="{Binding Statistics.LastMatches}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate>
-                                                <Border Margin="0,0,0,8" Padding="12" Background="#F9FAFB" CornerRadius="8">
-                                                    <Grid>
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="*"/>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                        </Grid.ColumnDefinitions>
-
-                                                        <TextBlock Grid.Column="0" Text="{Binding TeamName}" 
-                                                        FontSize="14" FontWeight="SemiBold" Foreground="#374151" VerticalAlignment="Center"/>
-
-                                                        <TextBlock Grid.Column="1" Text="{Binding Form}" 
-                                                        FontSize="13" FontWeight="Bold" Foreground="#6B7280" VerticalAlignment="Center" 
-                                                       FontFamily="Consolas, Monospace" Margin="12,0,0,0"/>
-                                                    </Grid>
-                                                </Border>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </StackPanel>
-                            </Border>
-                        </Grid>
-
-                        <StackPanel Grid.Row="3" 
-                        Orientation="Horizontal" 
-                        HorizontalAlignment="Left" 
-                        Margin="0,24,0,0"
-                        Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <Button Content="Экспорт в Excel"
-                        Command="{Binding ExportResultsExcelCommand}"
-                        Style="{StaticResource AddTeamButtonStyle}"
-                         Background="#10B981"
-                        Foreground="White"
-                        Padding="16,12"
-                        FontSize="14"
-                         FontWeight="SemiBold"/>
-                        </StackPanel>
-                    </Grid>
-                </StackPanel></ScrollViewer>
-            </TabItem>
-            <TabItem Header="Настройки" Style="{StaticResource TailwindTabItem}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <Grid Margin="40,32,40,40" MaxWidth="900">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <Border Grid.Row="0" Background="White" CornerRadius="12" Padding="24" Margin="0,0,0,24" BorderBrush="#E5E7EB" BorderThickness="1">
-                            <StackPanel>
-                                <TextBlock Text="Основная информация" FontSize="18" FontWeight="Bold" Foreground="#111418" Margin="0,0,0,20"/>
-
-                                <TextBlock Text="Название турнира" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                <TextBox Text="{Binding CurrentTournament.Name, UpdateSourceTrigger=PropertyChanged}" 
-                                         FontSize="14" Padding="10" Margin="0,0,0,16" 
-                                         BorderBrush="#D1D5DB" BorderThickness="1"/>
-
-                                <Grid Margin="0,0,0,16">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="16"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Дата начала" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                        <DatePicker SelectedDate="{Binding CurrentTournament.StartDate}" 
-                                                    FontSize="14" Padding="10" BorderBrush="#D1D5DB" BorderThickness="1"/>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Дата окончания" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                        <DatePicker SelectedDate="{Binding CurrentTournament.EndDate}" 
-                                                     FontSize="14" Padding="10" BorderBrush="#D1D5DB" BorderThickness="1"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <TextBlock Text="Место проведения" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                <ComboBox ItemsSource="{Binding AvailableCities}" 
-                                          SelectedItem="{Binding CurrentTournament.Location}" 
-                                          FontSize="14" Padding="10" Margin="0,0,0,16" 
-                                          BorderBrush="#D1D5DB" BorderThickness="1" IsEditable="True"/>
-
-                                <TextBlock Text="Режим доступа" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                <ComboBox ItemsSource="{Binding AvailableAccessModes}" 
-                                           SelectedItem="{Binding SelectedAccessMode, UpdateSourceTrigger=PropertyChanged}" 
-                                          Style="{DynamicResource ModernComboBox}"
-                                          FontSize="14" Padding="10" Margin="0,0,0,0" 
-                                           BorderBrush="#D1D5DB" BorderThickness="1"/>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Grid.Row="1" Background="White" CornerRadius="12" Padding="24" Margin="0,0,0,24" BorderBrush="#E5E7EB" BorderThickness="1">
-                            <StackPanel>
-                                <TextBlock Text="Настройки формата" FontSize="18" FontWeight="Bold" Foreground="#111418" Margin="0,0,0,20"/>
-
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="16"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Тип турнира" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                        <Border Background="#F9FAFB" CornerRadius="8" Padding="12" BorderBrush="#E5E7EB" BorderThickness="1">
-                                            <TextBlock Text="{Binding CurrentTournament.Type}" FontSize="14" FontWeight="SemiBold" Foreground="#374151"/>
-                                        </Border>
-                                    </StackPanel>
-
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Text="Вид спорта" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                        <Border Background="#F9FAFB" CornerRadius="8" Padding="12" BorderBrush="#E5E7EB" BorderThickness="1">
-                                            <TextBlock Text="{Binding CurrentTournament.SportType}" FontSize="14" FontWeight="SemiBold" Foreground="#374151"/>
-                                        </Border>
-                                    </StackPanel>
-                                </Grid>
-
-                                <TextBlock Text="Система начисления очков" FontSize="13" Foreground="#6B7280" Margin="0,16,0,6"/>
-                                <ComboBox ItemsSource="{Binding AvailableScoringSystems}" 
-                                          SelectedItem="{Binding SelectedScoringSystem}" 
-                                           Style="{DynamicResource ModernComboBox}"
-                                          FontSize="14" Padding="10" Margin="0,0,0,12" 
-                                          BorderBrush="#D1D5DB" BorderThickness="1"/>
-
-                                <StackPanel Visibility="{Binding IsSwiss, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,4,0,16">
-                                    <TextBlock Text="Количество туров" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                    <Grid>
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="Auto"/>
-                                        </Grid.ColumnDefinitions>
-                                        <TextBox Text="{Binding TotalRounds, UpdateSourceTrigger=PropertyChanged}" 
-                                                 FontSize="14" Padding="10" 
-                                                  BorderBrush="#D1D5DB" BorderThickness="1"/>
-                                        <Button Grid.Column="1" Content="Рекомендуемое значение" 
-                                                 Command="{Binding ApplyRecommendedRoundsCommand}"
-                                                Style="{StaticResource AddTeamButtonStyle}"
-                                                 Margin="12,0,0,0" Padding="16,0"/>
-                                    </Grid>
-                                    <TextBlock Text="{Binding RecommendedRoundsHint}" 
-                                               FontSize="12" Foreground="#137FEC" 
-                                               Margin="0,4,0,0" FontStyle="Italic" TextWrapping="Wrap"/>
-                                </StackPanel>
-
-                                <Border Background="#F0F9FF" CornerRadius="8" Padding="16" BorderBrush="#BAE6FD" BorderThickness="1" Margin="0,0,0,16">
-                                    <StackPanel>
-                                        <TextBlock Text="Описание правил:" FontSize="12" FontWeight="Bold" Foreground="#0369A1" Margin="0,0,0,4"/>
-                                        <TextBlock Text="{Binding ScoringDescription}" FontSize="13" Foreground="#075985" TextWrapping="Wrap"/>
-                                    </StackPanel>
-                                </Border>
-
-                                <StackPanel Visibility="{Binding IsCustomScoring, Converter={StaticResource BoolToVisibilityConverter}}">
-                                    <Grid Margin="0,0,0,16">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="16"/>
-                                            <ColumnDefinition Width="*"/>
-                                            <ColumnDefinition Width="16"/>
-                                            <ColumnDefinition Width="*"/>
-                                        </Grid.ColumnDefinitions>
-                                        <StackPanel Grid.Column="0">
-                                            <TextBlock Text="За победу" FontSize="12" Foreground="#6B7280"/>
-                                            <TextBox Text="{Binding WinPoints}" FontSize="14" Padding="10" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="2">
-                                            <TextBlock Text="За ничью" FontSize="12" Foreground="#6B7280"/>
-                                            <TextBox Text="{Binding DrawPoints}" FontSize="14" Padding="10" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                        <StackPanel Grid.Column="4">
-                                            <TextBlock Text="За поражение" FontSize="12" Foreground="#6B7280"/>
-                                            <TextBox Text="{Binding LossPoints}" FontSize="14" Padding="10" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                    </Grid>
-
-                                    <TextBlock Text="Правило при равенстве очков" FontSize="13" Foreground="#6B7280" Margin="0,0,0,6"/>
-                                    <ComboBox ItemsSource="{Binding AvailableTieBreakerRules}" 
-                                               SelectedItem="{Binding SelectedTieBreakerRule}" 
-                                              Style="{DynamicResource ModernComboBox}"
-                                               FontSize="14" Padding="10" Margin="0,0,0,12" 
-                                              BorderBrush="#D1D5DB" BorderThickness="1"/>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Grid.Row="2"
-                                Background="White"
-                                CornerRadius="12"
-                                Padding="24"
-                                Margin="0,0,0,24"
-                                BorderBrush="#E5E7EB"
-                                BorderThickness="1"
-                                Visibility="{Binding IsRoundRobin, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <StackPanel>
-                                <TextBlock Text="Оформление шахматной таблицы (диагональная ячейка)"
-                                           FontSize="18"
-                                           FontWeight="Bold"
-                                           Foreground="#111418"
-                                           Margin="0,0,0,6"/>
-                                <TextBlock Text="Выберите изображение (например, мяч или логотип турнира), которое будет отображаться в серых диагональных ячейках таблицы результатов (встреча команды с самой собой)."
-                                           FontSize="13"
-                                           Foreground="#6B7280"
-                                           TextWrapping="Wrap"
-                                           Margin="0,0,0,20"/>
-
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="24"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-
-                                    <!-- Предпросмотр серой диагональной ячейки -->
-                                    <StackPanel Grid.Column="0" HorizontalAlignment="Center" VerticalAlignment="Top">
-                                        <TextBlock Text="Предпросмотр"
-                                                   FontSize="12"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="#617589"
-                                                   HorizontalAlignment="Center"
-                                                   Margin="0,0,0,8"/>
-                                        <Border Width="60"
-                                                Height="60"
-                                                Background="#F3F4F6"
-                                                BorderBrush="#E5E7EB"
-                                                BorderThickness="1"
-                                                CornerRadius="4"
-                                                ClipToBounds="True">
-                                            <Grid ClipToBounds="True">
-                                                <Path Data="M0,0 L60,60 M0,60 L60,0"
-                                                      Stroke="#E5E7EB"
-                                                      StrokeThickness="1.5"
-                                                      Stretch="None">
-                                                    <Path.Style>
-                                                        <Style TargetType="Path">
-                                                            <Setter Property="Visibility" Value="Visible"/>
+                                    <Border Style="{StaticResource OverviewPanel}" Margin="8,0">
+                                        <Grid>
+                                            <Border Background="#EFF6FF" Width="36" Height="36" CornerRadius="10"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Top">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8FD;" Foreground="#137FEC"
+                                                           FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="Сетов сыграно" Foreground="#617589"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding TotalSets, TargetNullValue=—}" Style="{StaticResource MetricValue}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding FiveSetMatches, StringFormat='Матчей в пять сетов: {0}'}" Language="ru-RU"
+                                                           Foreground="#617589" FontSize="12" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource OverviewPanel}" Margin="8,0" ToolTip="По завершённым матчам с известным счётом по мячам, без технических поражений.">
+                                        <Grid>
+                                            <Border Background="#EFF6FF" Width="36" Height="36" CornerRadius="10"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Top">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE9D9;" Foreground="#137FEC"
+                                                           FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="Разыграно мячей" Foreground="#617589"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding TotalBalls, TargetNullValue=—}" Style="{StaticResource MetricValue}"/>
+                                                </StackPanel>
+                                                <TextBlock Language="ru-RU" Foreground="#617589" FontSize="12" Margin="0,6,0,0">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Text" Value="{Binding AvgGoals, StringFormat='В среднем за матч: {0}'}"/>
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding HasSelfCellImage}" Value="True">
-                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                <DataTrigger Binding="{Binding TotalBalls}" Value="{x:Null}">
+                                                                    <Setter Property="Text" Value="Нет данных по мячам"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
-                                                    </Path.Style>
-                                                </Path>
-                                                <Image Source="{Binding SelfCellImageData, Converter={StaticResource SelfCellImageConverter}}"
-                                                       Width="38" Height="38"
-                                                       MaxWidth="44" MaxHeight="44"
-                                                       Stretch="Uniform"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"
-                                                       RenderOptions.BitmapScalingMode="HighQuality"
-                                                       Visibility="{Binding HasSelfCellImage, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                    <Border Style="{StaticResource OverviewPanel}" Margin="8,0">
+                                        <Grid>
+                                            <Border Background="#EFF6FF" Width="36" Height="36" CornerRadius="10"
+                                                    HorizontalAlignment="Right" VerticalAlignment="Top">
+                                                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE735;" Foreground="#137FEC"
+                                                           FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel>
+                                                <TextBlock Text="Победы всухую" Foreground="#617589"/>
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding StraightWins}" Style="{StaticResource MetricValue}"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding TechnicalDefeatsCount, StringFormat='Тех. поражений: {0}'}" Language="ru-RU"
+                                                           Foreground="#617589" FontSize="12" Margin="0,6,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </UniformGrid>
+                                <Border Margin="0,16,0,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border" BasedOn="{StaticResource OverviewPanel}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding LeaderName}" Value="—">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <DockPanel>
+                                        <ItemsControl DockPanel.Dock="Right" Style="{StaticResource FormStrip}" ItemsSource="{Binding LeaderForm}" VerticalAlignment="Center"
+                                                      ToolTip="Официальные результаты, включая технические поражения"/>
+                                        <TextBlock DockPanel.Dock="Right" Text="{Binding LeaderPoints, StringFormat='Очки: {0}'}"
+                                                   Margin="20,0" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                        <Border DockPanel.Dock="Left" Background="#E0F2FE" Padding="12,4" CornerRadius="8" Margin="0,0,12,0">
+                                            <TextBlock Text="Лидер" FontWeight="SemiBold" Foreground="#0369A1"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding LeaderName}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding LeaderName}"/>
+                                    </DockPanel>
+                                </Border>
+                                <Grid Margin="0,16,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" MinWidth="688"/>
+                                        <ColumnDefinition Width="16"/>
+                                        <ColumnDefinition Width="*" MinWidth="320"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource OverviewPanel}" VerticalAlignment="Top">
+                                        <StackPanel>
+                                            <TextBlock Text="Команды" FontSize="18" FontWeight="SemiBold"/>
+                                            <TextBlock Text="Завершённые матчи с известным счётом, без технических поражений"
+                                                       Foreground="#617589" Margin="0,4,0,16" TextWrapping="Wrap"/>
+                                            <Grid Margin="0,0,0,8" TextElement.Foreground="#617589" TextElement.FontSize="12">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="44"/>
+                                                    <ColumnDefinition Width="44"/>
+                                                    <ColumnDefinition Width="44"/>
+                                                    <ColumnDefinition Width="138"/>
+                                                    <ColumnDefinition Width="182"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="Команда"/>
+                                                <TextBlock Grid.Column="1" Text="Игры" TextAlignment="Center"/>
+                                                <TextBlock Grid.Column="2" Text="В" TextAlignment="Center" ToolTip="Победы"/>
+                                                <TextBlock Grid.Column="3" Text="П" TextAlignment="Center" ToolTip="Поражения"/>
+                                                <TextBlock Grid.Column="4" Text="Доля побед" Margin="12,0,0,0"/>
+                                                <TextBlock Grid.Column="5" Text="Последние пять" TextAlignment="Right"/>
                                             </Grid>
+                                            <ItemsControl ItemsSource="{Binding LastMatches}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="0,10">
+                                                            <Grid MinHeight="28">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*"/>
+                                                                    <ColumnDefinition Width="44"/>
+                                                                    <ColumnDefinition Width="44"/>
+                                                                    <ColumnDefinition Width="44"/>
+                                                                    <ColumnDefinition Width="138"/>
+                                                                    <ColumnDefinition Width="182"/>
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding TeamName}" ToolTip="{Binding TeamName}" FontWeight="SemiBold"
+                                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                                                <TextBlock Grid.Column="1" Text="{Binding Games}" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                                <TextBlock Grid.Column="2" Text="{Binding Wins}" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                                <TextBlock Grid.Column="3" Text="{Binding Losses}" TextAlignment="Center" VerticalAlignment="Center"/>
+                                                                <DockPanel Grid.Column="4" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                                    <TextBlock DockPanel.Dock="Right" x:Name="Rate" Width="50" TextAlignment="Right"
+                                                                               Text="{Binding WinRate, StringFormat=P0}" FontWeight="SemiBold"/>
+                                                                    <ProgressBar Height="6" Background="#E2E8F0" Foreground="#137FEC" BorderThickness="0"
+                                                                                 Maximum="1" Value="{Binding WinRate, Mode=OneWay}" AutomationProperties.Name="Доля побед"/>
+                                                                </DockPanel>
+                                                                <ItemsControl Grid.Column="5" ItemsSource="{Binding PlayedForm}" Style="{StaticResource FormStrip}"
+                                                                              HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                                            </Grid>
+                                                        </Border>
+                                                        <DataTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding Games}" Value="0">
+                                                                <Setter TargetName="Rate" Property="Text" Value="—"/>
+                                                            </DataTrigger>
+                                                        </DataTemplate.Triggers>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock Style="{StaticResource EmptyListNote}" Tag="{Binding LastMatches.Count}" Text="В турнире пока нет команд."/>
+                                            <TextBlock Text="В — победа     П — поражение     Н — ничья      ·      Последний матч по номеру — справа"
+                                                       Foreground="#617589" FontSize="12" Margin="0,12,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <StackPanel Grid.Column="2">
+                                        <Border Style="{StaticResource OverviewPanel}" Margin="0,0,0,16">
+                                            <StackPanel>
+                                                <TextBlock Text="Рекорды турнира" FontSize="18" FontWeight="SemiBold"/>
+                                                <TextBlock Text="Самый результативный матч" Foreground="#617589" Margin="0,14,0,4"/>
+                                                <TextBlock Text="{Binding MostProductiveMatch}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                <TextBlock Text="Самый упорный сет" Foreground="#617589" Margin="0,14,0,4"
+                                                           ToolTip="Минимальный разрыв в счёте. При равенстве — больше разыгранных мячей."/>
+                                                <TextBlock Text="{Binding ClosestSet}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                            </StackPanel>
                                         </Border>
-                                        <TextBlock Text="57 × 60 пикс."
-                                                   FontSize="11"
-                                                   Foreground="#9CA3AF"
-                                                   HorizontalAlignment="Center"
-                                                   Margin="0,6,0,0"/>
-                                    </StackPanel>
-
-                                    <!-- Управление изображением и информация об ограничениях -->
-                                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding SelfCellImageStatusText}"
-                                                   FontSize="14"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="#111418"
-                                                   Margin="0,0,0,8"/>
-
-                                        <Border Background="#F0F9FF"
-                                                CornerRadius="8"
-                                                Padding="12,8"
-                                                BorderBrush="#BAE6FD"
-                                                BorderThickness="1"
-                                                Margin="0,0,0,16">
-                                            <TextBlock Text="{Binding SelfCellImageLimitHint}"
-                                                       FontSize="12"
-                                                       Foreground="#0369A1"
-                                                       TextWrapping="Wrap"/>
+                                        <Border Style="{StaticResource OverviewPanel}">
+                                            <StackPanel>
+                                                <TextBlock Text="Топ-5 MVP" FontSize="18" FontWeight="SemiBold"/>
+                                                <TextBlock Text="Награды лучшим игрокам матча" Foreground="#617589" Margin="0,4,0,12"/>
+                                                <ItemsControl ItemsSource="{Binding TopMvps}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Border BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="0,10">
+                                                                <DockPanel>
+                                                                    <Border DockPanel.Dock="Right" Background="#E0F2FE" Padding="10,4" CornerRadius="8" VerticalAlignment="Center">
+                                                                        <TextBlock Text="{Binding Count, StringFormat='{}{0} MVP'}" FontWeight="SemiBold" Foreground="#0369A1"/>
+                                                                    </Border>
+                                                                    <StackPanel Margin="0,0,12,0">
+                                                                        <TextBlock Text="{Binding PlayerName}" ToolTip="{Binding PlayerName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                                                                        <TextBlock Text="{Binding TeamName}" ToolTip="{Binding TeamName}" TextTrimming="CharacterEllipsis" Foreground="#617589" Margin="0,2,0,0"/>
+                                                                    </StackPanel>
+                                                                </DockPanel>
+                                                            </Border>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock Style="{StaticResource EmptyListNote}" Tag="{Binding TopMvps.Count}" Text="В матчах пока не выбраны MVP."/>
+                                            </StackPanel>
                                         </Border>
-
-                                        <WrapPanel Orientation="Horizontal">
-                                            <Button Content="🖼 Загрузить своё изображение..."
-                                                    Command="{Binding SelectSelfCellImageCommand}"
-                                                    Style="{StaticResource AddTeamButtonStyle}"
-                                                    Background="#E0F2FE"
-                                                    Foreground="#137FEC"
-                                                    Padding="14,8"
-                                                    Margin="0,0,8,8"
-                                                    FontSize="13"
-                                                    FontWeight="SemiBold"/>
-
-                                            <Button Content="🏐 Волейбольный мяч"
-                                                    Command="{Binding SetPresetSelfCellImageCommand}"
-                                                    CommandParameter="preset:volleyball"
-                                                    Style="{StaticResource AddTeamButtonStyle}"
-                                                    Background="#F3F4F6"
-                                                    Foreground="#111418"
-                                                    Padding="12,8"
-                                                    Margin="0,0,8,8"
-                                                    FontSize="13"/>
-
-                                            <Button Content="⚽ Футбольный мяч"
-                                                    Command="{Binding SetPresetSelfCellImageCommand}"
-                                                    CommandParameter="preset:football"
-                                                    Style="{StaticResource AddTeamButtonStyle}"
-                                                    Background="#F3F4F6"
-                                                    Foreground="#111418"
-                                                    Padding="12,8"
-                                                    Margin="0,0,8,8"
-                                                    FontSize="13"/>
-
-                                            <Button Content="🏀 Баскетбольный мяч"
-                                                    Command="{Binding SetPresetSelfCellImageCommand}"
-                                                    CommandParameter="preset:basketball"
-                                                    Style="{StaticResource AddTeamButtonStyle}"
-                                                    Background="#F3F4F6"
-                                                    Foreground="#111418"
-                                                    Padding="12,8"
-                                                    Margin="0,0,8,8"
-                                                    FontSize="13"/>
-
-                                            <Button Content="✕ Сбросить (перекрестие)"
-                                                    Command="{Binding ClearSelfCellImageCommand}"
-                                                    Visibility="{Binding HasSelfCellImage, Converter={StaticResource BoolToVisibilityConverter}}"
-                                                    Style="{StaticResource AddTeamButtonStyle}"
-                                                    Background="#FFF1F2"
-                                                    Foreground="#E11D48"
-                                                    Padding="12,8"
-                                                    Margin="0,0,0,8"
-                                                    FontSize="13"/>
-                                        </WrapPanel>
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
-                        </Border>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Grid>
+            </TabItem>
 
-                        <Border Grid.Row="3" Background="White" CornerRadius="12" Padding="24" Margin="0,0,0,24" BorderBrush="#E5E7EB" BorderThickness="1">
-                            <StackPanel>
-                                <TextBlock Text="Дополнительные действия" FontSize="18" FontWeight="Bold" Foreground="#111418" Margin="0,0,0,20"/>
-
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="Экспорт в JSON"
-                                            Command="{Binding ExportTournamentJsonCommand}"
-                                            ToolTip="Экспорт полной структуры турнира, расписания, результатов и статистики в JSON-файл"
-                                            Background="#137FEC" Foreground="White"
-                                            FontSize="14" FontWeight="SemiBold"
-                                            Padding="16,10" BorderThickness="0"
-                                            Cursor="Hand" Margin="0,0,12,0">
-                                        <Button.Style>
-                                            <Style TargetType="Button">
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border Background="{TemplateBinding Background}"
-                                                                   CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                                <Style.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Background" Value="#0F66C2"/>
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                    </Button>
-
-                                    <Button Content="Экспорт результатов" 
-                                            Command="{Binding ExportResultsCommand}"
-                                             Background="#10B981" Foreground="White" 
-                                            FontSize="14" FontWeight="SemiBold" 
-                                             Padding="16,10" BorderThickness="0" 
-                                            Cursor="Hand" Margin="0,0,12,0">
-                                        <Button.Style>
-                                            <Style TargetType="Button">
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border Background="{TemplateBinding Background}" 
-                                                                   CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                                <Style.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Background" Value="#059669"/>
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                    </Button>
-
-                                    <Button Content="Удалить турнир" 
-                                            Command="{Binding DeleteTournamentCommand}"
-                                             Background="#EF4444" Foreground="White" 
-                                            FontSize="14" FontWeight="SemiBold" 
-                                             Padding="16,10" BorderThickness="0" 
-                                            Cursor="Hand">
-                                        <Button.Style>
-                                            <Style TargetType="Button">
-                                                <Setter Property="Template">
-                                                    <Setter.Value>
-                                                        <ControlTemplate TargetType="Button">
-                                                            <Border Background="{TemplateBinding Background}" 
-                                                                     CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                            </Border>
-                                                        </ControlTemplate>
-                                                    </Setter.Value>
-                                                </Setter>
-                                                <Style.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Background" Value="#DC2626"/>
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Button.Style>
-                                    </Button>
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-
-                        <Border Grid.Row="4" Background="#F9FAFB" CornerRadius="12" Padding="24" BorderBrush="#E5E7EB" BorderThickness="1">
+            <TabItem Header="Настройки" Style="{StaticResource TailwindTabItem}"
+                     Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibilityConverter}}">
+                <DockPanel x:Name="SettingsOverview" Margin="40,24,40,16" UseLayoutRounding="True"
+                           TextElement.FontSize="14" TextElement.FontWeight="Normal" TextElement.Foreground="#111418">
+                    <DockPanel.Resources>
+                        <Style x:Key="SettingLabel" TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="#617589"/>
+                            <Setter Property="Margin" Value="0,14,0,6"/>
+                        </Style>
+                        <Style x:Key="SettingField" TargetType="TextBox" BasedOn="{StaticResource DefaultModernTextBox}">
+                            <Setter Property="Height" Value="40"/>
+                            <Setter Property="Background" Value="White"/>
+                            <Setter Property="Padding" Value="12,0"/>
+                            <Setter Property="VerticalContentAlignment" Value="Center"/>
+                        </Style>
+                        <Style x:Key="SettingChoice" TargetType="ComboBox" BasedOn="{StaticResource ModernComboBox}">
+                            <Setter Property="Height" Value="40"/>
+                        </Style>
+                        <Style x:Key="SettingAction" TargetType="Button" BasedOn="{StaticResource DefaultModernButton}">
+                            <Setter Property="Height" Value="40"/>
+                            <Setter Property="Padding" Value="14,0"/>
+                            <Setter Property="Margin" Value="0,0,8,0"/>
+                        </Style>
+                    </DockPanel.Resources>
+                    <Border DockPanel.Dock="Bottom" BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Padding="0,16,0,0" Margin="0,12,0,0">
+                        <DockPanel>
+                            <Button Content="Удалить турнир" Command="{Binding DeleteTournamentCommand}" Foreground="#B91C1C"
+                                    Style="{StaticResource SettingAction}"/>
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <Button Content="Отмена" 
-                                         Command="{Binding CancelSettingsCommand}"
-                                        Background="White" Foreground="#374151" 
-                                        FontSize="14" FontWeight="SemiBold" 
-                                        Padding="20,10" BorderThickness="1" BorderBrush="#D1D5DB"
-                                        Cursor="Hand" Margin="0,0,12,0">
-                                    <Button.Style>
-                                        <Style TargetType="Button">
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border Background="{TemplateBinding Background}" 
-                                                               BorderBrush="{TemplateBinding BorderBrush}"
-                                                                BorderThickness="{TemplateBinding BorderThickness}"
-                                                                 CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                        </Border>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#F3F4F6"/>
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-
-                                <Button Content="Сохранить изменения" 
-                                        Command="{Binding SaveSettingsCommand}"
-                                        Background="#3B82F6" Foreground="White" 
-                                       FontSize="14" FontWeight="SemiBold" 
-                                        Padding="20,10" BorderThickness="0" 
-                                         Cursor="Hand">
-                                    <Button.Style>
-                                        <Style TargetType="Button">
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="Button">
-                                                        <Border Background="{TemplateBinding Background}" 
-                                                                 CornerRadius="8" Padding="{TemplateBinding Padding}">
-                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                        </Border>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter Property="Background" Value="#2563EB"/>
-                                                </Trigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
+                                <Button Content="Отмена" Command="{Binding CancelSettingsCommand}" Style="{StaticResource SettingAction}"/>
+                                <Button Content="Сохранить изменения" Command="{Binding SaveSettingsCommand}"
+                                        Style="{StaticResource SilentModernButton}" Height="40"/>
                             </StackPanel>
-                        </Border>
-                    </Grid>
-                </ScrollViewer>
+                        </DockPanel>
+                    </Border>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <Border Style="{StaticResource OverviewPanel}">
+                                    <StackPanel>
+                                        <TextBlock Text="О турнире" FontSize="18" FontWeight="SemiBold"/>
+                                        <TextBlock Text="Название турнира" Style="{StaticResource SettingLabel}"/>
+                                        <TextBox Text="{Binding CurrentTournament.Name, UpdateSourceTrigger=PropertyChanged}"
+                                                 Style="{StaticResource SettingField}" AutomationProperties.Name="Название турнира"/>
+                                        <UniformGrid Columns="2" Margin="-8,0">
+                                            <StackPanel Margin="8,0">
+                                                <TextBlock Text="Дата начала" Style="{StaticResource SettingLabel}"/>
+                                                <DatePicker SelectedDate="{Binding CurrentTournament.StartDate}" Style="{StaticResource ModernDatePicker}"
+                                                            Height="40" AutomationProperties.Name="Дата начала"/>
+                                            </StackPanel>
+                                            <StackPanel Margin="8,0">
+                                                <TextBlock Text="Дата окончания" Style="{StaticResource SettingLabel}"/>
+                                                <DatePicker SelectedDate="{Binding CurrentTournament.EndDate}" Style="{StaticResource ModernDatePicker}"
+                                                            Height="40" AutomationProperties.Name="Дата окончания"/>
+                                            </StackPanel>
+                                        </UniformGrid>
+                                        <UniformGrid Columns="2" Margin="-8,0">
+                                            <StackPanel Margin="8,0">
+                                                <TextBlock Text="Место проведения" Style="{StaticResource SettingLabel}"/>
+                                                <ComboBox x:Name="TournamentCity" ItemsSource="{Binding AvailableCities}"
+                                                          Text="{Binding CurrentTournament.City, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                          Style="{StaticResource SettingChoice}" IsEditable="True" AutomationProperties.Name="Место проведения">
+                                                    <ComboBox.Resources>
+                                                        <Style TargetType="TextBox">
+                                                            <Setter Property="TextAlignment" Value="Left"/>
+                                                            <Setter Property="Padding" Value="0"/>
+                                                        </Style>
+                                                    </ComboBox.Resources>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <StackPanel Margin="8,0">
+                                                <TextBlock Text="Режим доступа" Style="{StaticResource SettingLabel}"/>
+                                                <ComboBox ItemsSource="{Binding AvailableAccessModes}" SelectedItem="{Binding SelectedAccessMode, UpdateSourceTrigger=PropertyChanged}"
+                                                          Style="{StaticResource SettingChoice}" AutomationProperties.Name="Режим доступа"/>
+                                            </StackPanel>
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource OverviewPanel}" Margin="0,16,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="Экспорт" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                                        <WrapPanel>
+                                            <Button Content="Турнир в JSON" Command="{Binding ExportTournamentJsonCommand}" Style="{StaticResource SettingAction}"/>
+                                            <Button Content="Результаты в PNG" Command="{Binding ExportResultsCommand}" Style="{StaticResource SettingAction}"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <Border Style="{StaticResource OverviewPanel}">
+                                    <StackPanel>
+                                        <TextBlock Text="Формат и правила" FontSize="18" FontWeight="SemiBold"/>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="3*"/>
+                                                <ColumnDefinition Width="2*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Margin="0,0,12,0">
+                                                <TextBlock Text="Тип турнира" Style="{StaticResource SettingLabel}"/>
+                                                <TextBlock Text="{Binding CurrentTournament.Type}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock Text="Вид спорта" Style="{StaticResource SettingLabel}"/>
+                                                <TextBlock Text="{Binding CurrentTournament.SportType}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="Система начисления очков" Style="{StaticResource SettingLabel}"/>
+                                        <ComboBox ItemsSource="{Binding AvailableScoringSystems}" SelectedItem="{Binding SelectedScoringSystem}"
+                                                  Style="{StaticResource SettingChoice}" AutomationProperties.Name="Система начисления очков"/>
+                                        <Border Background="#F8FAFC" CornerRadius="8" Padding="12" Margin="0,12,0,0">
+                                            <TextBlock Text="{Binding ScoringDescription}" TextWrapping="Wrap" Foreground="#475569"/>
+                                        </Border>
+                                        <StackPanel Visibility="{Binding IsSwiss, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <TextBlock Text="Количество туров" Style="{StaticResource SettingLabel}"/>
+                                            <DockPanel>
+                                                <Button DockPanel.Dock="Right" Content="Применить рекомендацию" Command="{Binding ApplyRecommendedRoundsCommand}"
+                                                        Style="{StaticResource SettingAction}" Margin="12,0,0,0"/>
+                                                <TextBox Text="{Binding TotalRounds, UpdateSourceTrigger=PropertyChanged}"
+                                                         Style="{StaticResource SettingField}" AutomationProperties.Name="Количество туров"/>
+                                            </DockPanel>
+                                            <TextBlock Text="{Binding RecommendedRoundsHint}" Foreground="#617589" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <StackPanel Visibility="{Binding IsCustomScoring, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <UniformGrid Columns="3" Margin="-6,0">
+                                                <StackPanel Margin="6,0">
+                                                    <TextBlock Text="За победу" Style="{StaticResource SettingLabel}"/>
+                                                    <TextBox Text="{Binding WinPoints}" Style="{StaticResource SettingField}" AutomationProperties.Name="Очки за победу"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="6,0">
+                                                    <TextBlock Text="За ничью" Style="{StaticResource SettingLabel}"/>
+                                                    <TextBox Text="{Binding DrawPoints}" Style="{StaticResource SettingField}" AutomationProperties.Name="Очки за ничью"/>
+                                                </StackPanel>
+                                                <StackPanel Margin="6,0">
+                                                    <TextBlock Text="За поражение" Style="{StaticResource SettingLabel}"/>
+                                                    <TextBox Text="{Binding LossPoints}" Style="{StaticResource SettingField}" AutomationProperties.Name="Очки за поражение"/>
+                                                </StackPanel>
+                                            </UniformGrid>
+                                            <TextBlock Text="При равенстве очков" Style="{StaticResource SettingLabel}"/>
+                                            <ComboBox ItemsSource="{Binding AvailableTieBreakerRules}" SelectedItem="{Binding SelectedTieBreakerRule}"
+                                                      Style="{StaticResource SettingChoice}" AutomationProperties.Name="Правило при равенстве очков"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource OverviewPanel}" Margin="0,16,0,0"
+                                        Visibility="{Binding IsRoundRobin, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <StackPanel>
+                                        <TextBlock Text="Диагональ шахматной таблицы" FontSize="18" FontWeight="SemiBold"/>
+                                        <DockPanel Margin="0,12,0,0">
+                                            <Border Width="57" Height="60" Margin="0,0,16,0" Background="#F1F5F9" CornerRadius="6">
+                                                <Grid>
+                                                    <Path Data="M0,0 L57,60 M0,60 L57,0" Stretch="Fill" Stroke="#CBD5E1" Margin="2">
+                                                        <Path.Style>
+                                                            <Style TargetType="Path">
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding HasSelfCellImage}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Path.Style>
+                                                    </Path>
+                                                    <Image Source="{Binding SelfCellImageData, Converter={StaticResource SelfCellImageConverter}}"
+                                                           Width="38" Height="38" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                                           Visibility="{Binding HasSelfCellImage, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                                </Grid>
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding SelfCellImageStatusText}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding SelfCellImageLimitHint}" TextWrapping="Wrap" Foreground="#617589" FontSize="12" Margin="0,4,0,0"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <WrapPanel Margin="0,12,0,0">
+                                            <Button Content="Волейбол" Command="{Binding SetPresetSelfCellImageCommand}"
+                                                    CommandParameter="preset:volleyball" Style="{StaticResource SettingAction}"/>
+                                            <Button Content="Футбол" Command="{Binding SetPresetSelfCellImageCommand}"
+                                                    CommandParameter="preset:football" Style="{StaticResource SettingAction}"/>
+                                            <Button Content="Баскетбол" Command="{Binding SetPresetSelfCellImageCommand}"
+                                                    CommandParameter="preset:basketball" Style="{StaticResource SettingAction}"/>
+                                        </WrapPanel>
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <Button Content="Загрузить изображение" Command="{Binding SelectSelfCellImageCommand}"
+                                                    Style="{StaticResource AddTeamButtonStyle}" FontWeight="SemiBold" Height="40" Padding="14,0" Margin="0,0,8,0"/>
+                                            <Button Content="Сбросить" Command="{Binding ClearSelfCellImageCommand}" Style="{StaticResource SettingAction}"
+                                                    Visibility="{Binding HasSelfCellImage, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </DockPanel>
             </TabItem>
         </TabControl>
     </Grid>

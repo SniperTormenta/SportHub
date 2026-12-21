@@ -6,7 +6,17 @@ namespace SportHubBase.ViewModels
     // Класс одного сета
     public class SetScore : INotifyPropertyChanged
     {
-        public int Number { get; set; }
+        private int _number;
+        public int Number
+        {
+            get => _number;
+            set
+            {
+                if (_number == value) return;
+                _number = value;
+                OnPropertyChanged();
+            }
+        }
 
         private int _score1;
         public int Score1

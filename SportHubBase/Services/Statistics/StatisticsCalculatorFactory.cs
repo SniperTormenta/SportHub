@@ -47,7 +47,8 @@ namespace SportHubBase.Services.Statistics
 
             // 1. Сводка
             var matches = schedule.Where(m => m != null && !m.IsBye &&
-                !string.Equals(m.Team1, "BYE", StringComparison.OrdinalIgnoreCase)).ToList();
+                !string.Equals(m.Team1?.Trim(), "BYE", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(m.Team2?.Trim(), "BYE", StringComparison.OrdinalIgnoreCase)).ToList();
             var played = matches.Where(IsFinished).ToList();
             var regular = played.Where(m => !IsTechnical(m)).ToList();
             stats.TotalMatches = matches.Count;
@@ -55,7 +56,13 @@ namespace SportHubBase.Services.Statistics
             stats.RemainingMatches = stats.TotalMatches - stats.PlayedMatches;
             stats.TechnicalDefeatsCount = played.Count(IsTechnical);
 
-            // Считаем количество пятисетовок и самый результативный матч
+            var names = (t.Teams ?? new List<Team>()).GroupBy(team => team.Id)
+                .ToDictionary(g => g.Key, g => g.First().Name);
+            string TeamName(Guid? id, string fallback) =>
+                id.HasValue && names.TryGetValue(id.Value, out var name) ? name : fallback;
+            string Pair(Match m) => $"{TeamName(m.Team1Id, m.Team1)} — {TeamName(m.Team2Id, m.Team2)}";
+            int minGap = int.MaxValue;
+            long longest = 0;
             int fiveSetCount = 0;
             long totalPoints = 0;
             long maxMatchPoints = -1;
@@ -65,15 +72,34 @@ namespace SportHubBase.Services.Statistics
             foreach (var match in regular)
             {
                 var score = match.Score;
-                if (score != null)
+                if (score != null && (score.Left > 0 || score.Right > 0))
                 {
+                    stats.TotalSets = (stats.TotalSets ?? 0) + score.Left + score.Right;
+                    if (score.Left == 0 || score.Right == 0) stats.StraightWins++;
                     if ((score.Left == 3 && score.Right == 2) || (score.Left == 2 && score.Right == 3))
                     {
                         fiveSetCount++;
                     }
                 }
                 
-                // Считаем общее количество мячей
+                // При равной разнице выбираем партию с наибольшим числом мячей.
+                if (!string.IsNullOrWhiteSpace(match.SetsBySet))
+                {
+                    int number = 0;
+                    foreach (var raw in match.SetsBySet.Split(';'))
+                    {
+                        number++;
+                        var set = ScorePair.Parse(raw);
+                        if (set == null || set.Left == set.Right) continue;
+                        int gap = Math.Abs(set.Left - set.Right);
+                        long length = (long)set.Left + set.Right;
+                        if (gap > minGap || (gap == minGap && length <= longest)) continue;
+                        minGap = gap;
+                        longest = length;
+                        stats.ClosestSet = $"{Pair(match)} · сет {number} · {set}";
+                    }
+                }
+
                 var points = ScorePair.Parse(match.TotalScore);
                 if (points != null)
                 {
@@ -89,15 +115,18 @@ namespace SportHubBase.Services.Statistics
                 }
             }
             stats.FiveSetMatches = fiveSetCount;
+            if (scoredMatches > 0) stats.TotalBalls = totalPoints;
             // Только реально сыгранные матчи с известным неотрицательным счётом по мячам.
             stats.AvgGoals = scoredMatches > 0 ? Math.Round((double)totalPoints / scoredMatches, 1) : 0;
             
             if (mostProductiveMatch != null)
             {
-                stats.MostProductiveMatch = string.Format("{0} — {1} ({2})", 
-                    mostProductiveMatch.Team1, mostProductiveMatch.Team2, mostProductiveMatch.TotalScore);
+                stats.MostProductiveMatch = $"{Pair(mostProductiveMatch)} ({mostProductiveMatch.TotalScore})";
             }
 
+            // Сортируем один раз для всех команд, не меняя порядок расписания.
+            var ordered = played.OrderByDescending(m => m.MatchNumber ?? 0).ToList();
+            var orderedRegular = ordered.Where(m => !IsTechnical(m)).ToList();
             // 2. Лидер
             if (results != null)
             {
@@ -107,7 +136,7 @@ namespace SportHubBase.Services.Statistics
                 {
                     stats.LeaderName = leader.TeamName;
                     stats.LeaderPoints = leader.Points;
-                    stats.LeaderForm = GetTeamForm(t.Teams?.FirstOrDefault(team => team.Name == leader.TeamName), leader.TeamName, played);
+                    stats.LeaderForm = GetTeamForm(t.Teams?.FirstOrDefault(team => team.Name == leader.TeamName), leader.TeamName, ordered);
                 }
             }
 
@@ -151,15 +180,18 @@ namespace SportHubBase.Services.Statistics
                 });
             }
 
-            // 4. Последние матчи - показываем команды с их формой
-            // Получаем все команды, участвовавшие в турнире
-            foreach (var team in (t.Teams ?? new List<Team>()).Where(team => !team.IsBye).OrderBy(team => team.Name).Take(8))
+            // Официальная форма для экспорта включает технические результаты, игровая — нет.
+            foreach (var team in (t.Teams ?? new List<Team>()).Where(team => !team.IsBye).OrderBy(team => team.Name))
             {
-                var form = GetTeamForm(team, team.Name, played);
+                var games = TeamOutcomes(team, team.Name, orderedRegular).ToList();
                 stats.LastMatches.Add(new TeamMatchHistory
                 {
                     TeamName = team.Name,
-                    Form = form
+                    Form = GetTeamForm(team, team.Name, ordered),
+                    PlayedForm = string.Join(" ", games.Take(5).Reverse()),
+                    Games = games.Count,
+                    Wins = games.Count(r => r == "W"),
+                    Losses = games.Count(r => r == "L")
                 });
             }
 
@@ -171,39 +203,19 @@ namespace SportHubBase.Services.Statistics
         private static bool IsSide(Guid? id, string name, Team team, string teamName) =>
             id.HasValue && team != null ? id.Value == team.Id : string.Equals(name, teamName, StringComparison.OrdinalIgnoreCase);
 
-        private string GetTeamForm(Team team, string teamName, IEnumerable<Match> schedule)
+        private static string GetTeamForm(Team team, string name, IEnumerable<Match> matches) =>
+            string.Join(" ", TeamOutcomes(team, name, matches).Take(5).Reverse());
+
+        private static IEnumerable<string> TeamOutcomes(Team team, string name, IEnumerable<Match> matches)
         {
-            var playedMatches = schedule
-                .Where(m => m.Score != null && (IsSide(m.Team1Id, m.Team1, team, teamName) || IsSide(m.Team2Id, m.Team2, team, teamName)))
-                .OrderByDescending(m => m.MatchNumber.HasValue ? m.MatchNumber.Value : 0) // Последние матчи первыми
-                .Take(5)
-                .Reverse(); // Чтобы выводить слева направо (от старого к новому) или наоборот? 
-                // Обычно "Form" пишут L W W D W (справа - последний).
-                // User asked: "W L W W D" -> давайте сделаем слева направо: самый давний -> самый последний из 5.
-
-            var form = new List<string>();
-
-            foreach (var m in playedMatches)
+            foreach (var match in matches)
             {
-                bool isTeam1 = IsSide(m.Team1Id, m.Team1, team, teamName);
-                var score = m.Score;
-                if (score == null) continue;
-                int s1 = score.Left, s2 = score.Right;
-                if (isTeam1)
-                {
-                    if (s1 > s2) form.Add("W");
-                    else if (s1 < s2) form.Add("L");
-                    else form.Add("D");
-                }
-                else
-                {
-                    if (s2 > s1) form.Add("W");
-                    else if (s2 < s1) form.Add("L");
-                    else form.Add("D");
-                }
+                bool home = IsSide(match.Team1Id, match.Team1, team, name);
+                if (!home && !IsSide(match.Team2Id, match.Team2, team, name)) continue;
+                var score = match.Score;
+                if (score == null || (score.Left == 0 && score.Right == 0)) continue;
+                yield return score.Left == score.Right ? "D" : (score.Left > score.Right) == home ? "W" : "L";
             }
-
-            return string.Join(" ", form);
         }
     }
 

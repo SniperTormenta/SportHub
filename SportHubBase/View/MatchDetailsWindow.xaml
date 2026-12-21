@@ -3,275 +3,282 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:sys="clr-namespace:System;assembly=mscorlib"
         xmlns:local="clr-namespace:SportHubBase.ViewModels"
-        Title="Match Statistics"
-        Height="900" Width="900"
-        WindowStartupLocation="CenterOwner"
-        Background="#F6F7F8"
-        FontFamily="Inter, Segoe UI">
-
+        Title="Детали матча" Width="920" MinWidth="800" MinHeight="440"
+        SizeToContent="Height" MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}"
+        WindowStartupLocation="CenterOwner" UseLayoutRounding="True"
+        Background="#F6F7F8" Foreground="#111418" FontFamily="Inter, Segoe UI" FontSize="14">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <Style x:Key="Panel" TargetType="Border">
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="BorderBrush" Value="#E2E8F0"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="20,16"/>
+            <Setter Property="Margin" Value="0,0,0,12"/>
+        </Style>
+        <Style x:Key="Caption" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#617589"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource DefaultModernTextBox}">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="12,0"/>
+            <Setter Property="Background" Value="White"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="Points" TargetType="TextBox" BasedOn="{StaticResource Field}">
+            <Setter Property="Width" Value="88"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="4,0"/>
+            <Setter Property="Background" Value="#F8FAFC"/>
+        </Style>
+        <Style x:Key="TeamName" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="LineHeight" Value="26"/>
+            <Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
+            <Setter Property="MaxHeight" Value="52"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+        </Style>
+        <Style x:Key="Divider" TargetType="TextBlock">
+            <Setter Property="Text" Value=":"/>
+            <Setter Property="Width" Value="32"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="TextAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="#617589"/>
+        </Style>
 
-        <!-- Шаблон для простого счёта -->
+        <!-- Простой счёт вводится прямо в табло, результат по сетам вычисляется автоматически. -->
         <DataTemplate DataType="{x:Type local:SimpleScoreEditContext}">
-            <StackPanel Margin="0,0,0,32">
-                <TextBlock Text="Счет матча" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Border Grid.Column="0" 
-                            Width="120" Height="60" CornerRadius="8" 
-                            Background="White" BorderBrush="#137FEC" BorderThickness="2"
-                            HorizontalAlignment="Right" Margin="0,0,20,0">
-                        <TextBox Text="{Binding Team1QuickScore, UpdateSourceTrigger=PropertyChanged}"
-                                 Background="Transparent" BorderThickness="0"
-                                 FontSize="24" FontWeight="Bold"
-                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
-                    </Border>
-                    <TextBlock Grid.Column="1" Text="–" FontSize="32" Foreground="#617589" VerticalAlignment="Center" Margin="0,0,20,0"/>
-                    <Border Grid.Column="2" 
-                            Width="120" Height="60" CornerRadius="8" 
-                            Background="White" BorderBrush="#E5E7EB" BorderThickness="2"
-                            HorizontalAlignment="Left">
-                        <TextBox Text="{Binding Team2QuickScore, UpdateSourceTrigger=PropertyChanged}"
-                                 Background="Transparent" BorderThickness="0"
-                                 FontSize="24" FontWeight="Bold"
-                                 HorizontalContentAlignment="Center" VerticalContentAlignment="Center"/>
-                    </Border>
-                </Grid>
+            <StackPanel Orientation="Horizontal" IsEnabled="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}}">
+                <TextBox Style="{StaticResource Points}" Height="52" FontSize="24" AutomationProperties.Name="Счёт первой команды"
+                         Text="{Binding Team1QuickScore, UpdateSourceTrigger=PropertyChanged}"/>
+                <TextBlock Style="{StaticResource Divider}"/>
+                <TextBox Style="{StaticResource Points}" Height="52" FontSize="24" AutomationProperties.Name="Счёт второй команды"
+                         Text="{Binding Team2QuickScore, UpdateSourceTrigger=PropertyChanged}"/>
             </StackPanel>
         </DataTemplate>
-
-        <!-- Шаблон для счёта по сетам -->
         <DataTemplate DataType="{x:Type local:SetScoreEditContext}">
-            <StackPanel Margin="0,0,0,32">
-                <Grid Margin="0,0,0,16">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Column="0" Text="Счет по сетам" FontSize="16" FontWeight="Bold" Foreground="#617589" VerticalAlignment="Center"/>
-                    <Button Grid.Column="1" Content="Добавить сет" Style="{StaticResource SilentModernButton}" Padding="16,10" Background="#137FEC" Foreground="White" FontWeight="SemiBold" Command="{Binding AddSetCommand}"/>
-                </Grid>
-
-                <ItemsControl ItemsSource="{Binding SetsList}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="White" CornerRadius="8" Padding="16" Margin="0,0,0,12" BorderBrush="#E5E7EB" BorderThickness="1">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding Number, StringFormat='Сет {0}'}" FontWeight="Bold" Foreground="#617589" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="1" Text="{Binding Score1, UpdateSourceTrigger=PropertyChanged}" Width="120" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" Margin="20,0"/>
-                                    <TextBlock Grid.Column="2" Text="–" FontSize="24" Foreground="#617589" VerticalAlignment="Center"/>
-                                    <TextBox Grid.Column="3" Text="{Binding Score2, UpdateSourceTrigger=PropertyChanged}" Width="120" FontSize="18" FontWeight="SemiBold" TextAlignment="Center" Margin="20,0"/>
-                                    <Button Grid.Column="4" Content="удалить" FontFamily="Segoe UI Symbol" Width="60" Height="40" Background="Transparent" Foreground="#EF4444" Command="{Binding DataContext.RemoveSetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}" CommandParameter="{Binding}"/>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <TextBlock Text="Нет добавленных сетов" Foreground="#617589" FontStyle="Italic" Margin="0,20,0,0">
-                    <TextBlock.Style>
-                        <Style TargetType="TextBlock">
-                            <Setter Property="Visibility" Value="Collapsed"/>
-                            <Style.Triggers>
-                                <DataTrigger Binding="{Binding HasSets}" Value="False">
-                                    <Setter Property="Visibility" Value="Visible"/>
-                                </DataTrigger>
-                            </Style.Triggers>
-                        </Style>
-                    </TextBlock.Style>
-                </TextBlock>
-
-                <!-- Total Ball Score (only for SetScoreContext) -->
-                <StackPanel Margin="0,32,0,0">
-                    <TextBlock Text="Всего мячей разыграно" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding TotalScoreLeft}" Height="50" FontSize="20" FontWeight="Bold" TextAlignment="Center" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="–" FontSize="32" Foreground="#617589" VerticalAlignment="Center" Margin="24,0"/>
-                        <TextBlock Grid.Column="2" Text="{Binding TotalScoreRight}" Height="50" FontSize="20" FontWeight="Bold" TextAlignment="Center" VerticalAlignment="Center"/>
-                    </Grid>
+            <Border Background="#EFF6FF" CornerRadius="10" Padding="12,8">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="{Binding HeaderScore1}" FontSize="28" FontWeight="SemiBold" MinWidth="40" TextAlignment="Center"/>
+                    <TextBlock Style="{StaticResource Divider}" FontSize="24"/>
+                    <TextBlock Text="{Binding HeaderScore2}" FontSize="28" FontWeight="SemiBold" MinWidth="40" TextAlignment="Center"/>
                 </StackPanel>
-            </StackPanel>
+            </Border>
         </DataTemplate>
+
     </Window.Resources>
 
-    <Grid Margin="32">
+    <Grid Margin="24,20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-
-        <!-- Заголовок: команды + большой счёт -->
-        <Grid Margin="0,0,0,40">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="*"/>
-            </Grid.ColumnDefinitions>
-
-            <!-- Левая команда -->
-            <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,20,0">
-                <TextBlock Text="{Binding Team1}" FontSize="28" FontWeight="Bold" Foreground="#111418" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Right" MaxWidth="320"/>
-            </StackPanel>
-
-            <!-- Центральный счёт -->
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="16,0">
-                <TextBlock Text="Счет по встречи" FontSize="14" Foreground="#617589" HorizontalAlignment="Center" Margin="0,0,0,8"/>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                    <Border Width="100" Height="80" Background="White" BorderBrush="#137FEC" BorderThickness="2" Margin="0,0,20,0">
-                        <TextBlock Text="{Binding EditContext.HeaderScore1}" FontSize="40" FontWeight="Black" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Border>
-                    <TextBlock Text="–" FontSize="48" Foreground="#617589" VerticalAlignment="Center" Margin="0,0,20,0"/>
-                    <Border Width="100" Height="80" Background="White" BorderBrush="#E5E7EB" BorderThickness="2">
-                        <TextBlock Text="{Binding EditContext.HeaderScore2}" FontSize="40" FontWeight="Black" TextAlignment="Center" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-                    </Border>
-                </StackPanel>
-            </StackPanel>
-
-            <!-- Правая команда -->
-            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="20,0,0,0">
-                <TextBlock Text="{Binding Team2}" FontSize="28" FontWeight="Bold" Foreground="#111418" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Left" MaxWidth="320"/>
-            </StackPanel>
-        </Grid>
-
-        <!-- Основная часть -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-            <StackPanel Margin="0,0,0,32" IsEnabled="{Binding CanEdit}">
-
-                <!-- Номер матча -->
-                <StackPanel Margin="0,0,0,32">
-                    <TextBlock Text="Номер матча" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                    <TextBox Text="{Binding MatchNumber, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}" Height="48" Padding="12" Width="150" HorizontalAlignment="Left" FontSize="16" FontWeight="SemiBold"/>
-                    <TextBlock Text="Оставьте пустым для авто-нумерации" FontSize="12" Foreground="#9CA3AF" Margin="0,4,0,0" FontStyle="Italic"/>
-                </StackPanel>
-
-                <!-- Статус матча -->
-                <StackPanel Margin="0,0,0,32" DataContext="{Binding EditContext}">
-                    <TextBlock Text="Статус матча" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                    <ComboBox SelectedItem="{Binding Status, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource ModernComboBox}" Width="300" HorizontalAlignment="Left">
-                        <sys:String>Не сыгран</sys:String>
-                        <sys:String>Идёт</sys:String>
-                        <sys:String>Сыгран</sys:String>
-                        <sys:String>Перенесён</sys:String>
-                        <sys:String>Техническое поражение</sys:String>
-                    </ComboBox>
-                </StackPanel>
-
-                <!-- Техническое поражение -->
-                <StackPanel Margin="0,0,0,32" DataContext="{Binding EditContext}" Visibility="{Binding IsTechnicalDefeatVisible, Converter={StaticResource BoolToVis}}">
-                    <Border Background="#FEF3C7" BorderBrush="#F59E0B" BorderThickness="2" CornerRadius="8" Padding="16">
-                        <StackPanel>
-                            <TextBlock Text="⚠️ Техническое поражение" FontSize="16" FontWeight="Bold" Foreground="#92400E" Margin="0,0,0,12"/>
-                            
-                            <TextBlock Text="Какая команда получила техническое поражение?" FontWeight="Bold" Foreground="#92400E" Margin="0,0,0,8"/>
-                            <ComboBox SelectedItem="{Binding TechnicalDefeatTeam, UpdateSourceTrigger=PropertyChanged}"
-                                      ItemsSource="{Binding TechnicalDefeatTeams}"
-                                      Style="{StaticResource ModernComboBox}"
-                                      Width="300" HorizontalAlignment="Left" Margin="0,0,0,16"/>
-                            
-                            <Button Content="Отменить техническое поражение"
-                                    Command="{Binding CancelTechnicalDefeatCommand}"
-                                    Style="{StaticResource DefaultModernButton}"
-                                    Padding="16,10"
-                                    HorizontalAlignment="Left"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-
-                <!-- Полиморфная часть: Счёт матча (подставляется нужный DataTemplate) -->
-                <ContentControl Content="{Binding EditContext}" />
-
-                <!-- MVP и Referee -->
-                <Grid Margin="0,0,0,24" DataContext="{Binding EditContext}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                        <TextBlock Text="MVP встречи" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                        <!-- DataContext для ItemsSource берем из главного VM -->
-                        <ComboBox ItemsSource="{Binding DataContext.PlayersList, RelativeSource={RelativeSource AncestorType=Window}}"
-                                  Style="{StaticResource ModernComboBox}"
-                                  SelectedItem="{Binding Mvp, UpdateSourceTrigger=PropertyChanged}"
-                                  Height="48" 
-                                  Padding="12,0" 
-                                  VerticalContentAlignment="Center"
-                                  IsEditable="True"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                        <TextBlock Text="Судья" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                        <TextBox Text="{Binding Referee, UpdateSourceTrigger=PropertyChanged}" Height="48" Padding="12"/>
-                    </StackPanel>
-                </Grid>
-
-                <!-- Дата и Время начала -->
-                <Grid Margin="0,0,0,24" DataContext="{Binding EditContext}">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                        <TextBlock Text="Дата проведения встречи" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                        <DatePicker SelectedDate="{Binding MatchDate, UpdateSourceTrigger=PropertyChanged}"
-                                    Height="48"
-                                    VerticalContentAlignment="Center"
-                                    FontSize="15"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Margin="16,0,0,0">
-                        <TextBlock Text="Время начала (например: 20:00)" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                        <TextBox Text="{Binding StartTime, UpdateSourceTrigger=PropertyChanged}" Height="48" Padding="12" FontSize="15"/>
-                    </StackPanel>
-                </Grid>
-
-                <!-- Venue -->
-                <StackPanel DataContext="{Binding EditContext}">
-                    <TextBlock Text="Место проведения встречи" FontWeight="Bold" Foreground="#617589" Margin="0,0,0,8"/>
-                    <TextBox Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}" Height="48" Padding="12"/>
-                </StackPanel>
-            </StackPanel>
-        </ScrollViewer>
-
-        <!-- Кнопки внизу -->
-        <StackPanel Grid.Row="2" Margin="0,24,0,0">
-            <TextBlock Text="{Binding ErrorMessage}" Foreground="#EF4444" FontWeight="Bold" HorizontalAlignment="Right" Margin="0,0,0,8"/>
+        <Border Style="{StaticResource Panel}">
             <Grid>
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
-
-                <Button Grid.Column="0"
-                        Content="🖼 Создать карточку матча"
-                        Command="{Binding OpenCardPreviewCommand}"
-                        Style="{StaticResource SilentModernButton}"
-                        Background="#0B2246"
-                        Foreground="#38BDF8"
-                        Padding="20,12"
-                        FontWeight="Bold"/>
-
-                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button Content="Отмена" Command="{Binding CancelCommand}" Style="{StaticResource DefaultModernButton}" Margin="0,0,10,0"/>
-                    <Button Content="Сохранить статистику" Command="{Binding SaveCommand}" Style="{StaticResource SilentModernButton}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}"/>
-                </StackPanel>
+                <TextBlock Text="{Binding Team1}" Style="{StaticResource TeamName}" TextAlignment="Right"/>
+                <ContentControl Grid.Column="1" Content="{Binding EditContext}" Margin="24,0" AutomationProperties.Name="Счёт матча"/>
+                <TextBlock Grid.Column="2" Text="{Binding Team2}" Style="{StaticResource TeamName}"/>
             </Grid>
+        </Border>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel IsEnabled="{Binding CanEdit}">
+                <Border Style="{StaticResource Panel}">
+                    <StackPanel>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="124"/>
+                                <ColumnDefinition Width="1.4*" MinWidth="232"/>
+                                <ColumnDefinition Width="*" MinWidth="176"/>
+                                <ColumnDefinition Width="120"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Text="Номер матча" Style="{StaticResource Caption}"/>
+                                <TextBox Style="{StaticResource Field}" Text="{Binding MatchNumber, UpdateSourceTrigger=PropertyChanged, TargetNullValue=''}"
+                                         Tag="Авто" ToolTip="Оставьте пустым для автоматической нумерации" AutomationProperties.Name="Номер матча"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,16,0">
+                                <TextBlock Text="Статус матча" Style="{StaticResource Caption}"/>
+                                <ComboBox SelectedItem="{Binding EditContext.Status, UpdateSourceTrigger=PropertyChanged}"
+                                          Style="{StaticResource ModernComboBox}" Height="40" AutomationProperties.Name="Статус матча">
+                                    <sys:String>Не сыгран</sys:String>
+                                    <sys:String>Идёт</sys:String>
+                                    <sys:String>Сыгран</sys:String>
+                                    <sys:String>Перенесён</sys:String>
+                                    <sys:String>Техническое поражение</sys:String>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="0,0,16,0">
+                                <TextBlock Text="Дата матча" Style="{StaticResource Caption}"/>
+                                <DatePicker SelectedDate="{Binding EditContext.MatchDate, UpdateSourceTrigger=PropertyChanged}"
+                                            Style="{StaticResource ModernDatePicker}" Height="40" AutomationProperties.Name="Дата матча"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="3">
+                                <TextBlock Text="Начало" Style="{StaticResource Caption}"/>
+                                <TextBox Style="{StaticResource Field}" Text="{Binding EditContext.StartTime, UpdateSourceTrigger=PropertyChanged}"
+                                         Tag="ЧЧ:ММ" AutomationProperties.Name="Время начала"/>
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel DataContext="{Binding EditContext}" Margin="0,16,0,0"
+                                    Visibility="{Binding IsTechnicalDefeatVisible, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="Команда, получившая техническое поражение" Style="{StaticResource Caption}"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Отменить техническое поражение" Margin="12,0,0,0"
+                                        Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
+                                        Command="{Binding CancelTechnicalDefeatCommand}" Style="{StaticResource DefaultModernButton}"/>
+                                <ComboBox SelectedItem="{Binding TechnicalDefeatTeam, UpdateSourceTrigger=PropertyChanged}"
+                                          ItemsSource="{Binding TechnicalDefeatTeams}" Style="{StaticResource ModernComboBox}" Height="40"
+                                          AutomationProperties.Name="Команда, получившая техническое поражение"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <ContentControl Content="{Binding EditContext}" HorizontalContentAlignment="Stretch">
+                    <ContentControl.Resources>
+                        <DataTemplate DataType="{x:Type local:SimpleScoreEditContext}"><Grid/></DataTemplate>
+                        <DataTemplate DataType="{x:Type local:SetScoreEditContext}">
+                            <Border Style="{StaticResource Panel}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="+  Добавить сет" Command="{Binding AddSetCommand}"
+                                                Style="{StaticResource AddTeamButtonStyle}" Height="36" Padding="14,0" FontWeight="SemiBold"
+                                                Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock Text="Счёт по сетам" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <TextBlock Text="Сеты пока не добавлены" Foreground="#617589" Margin="0,8,0,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding HasSets}" Value="True">
+                                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <ItemsControl ItemsSource="{Binding SetsList}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,8,0,0">
+                                                    <TextBlock Text="{Binding Number, StringFormat='Сет {0}'}" VerticalAlignment="Center" Foreground="#617589"/>
+                                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                        <TextBox Text="{Binding Score1, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Points}"
+                                                                 AutomationProperties.Name="{Binding Number, StringFormat='Сет {0}, первая команда'}"/>
+                                                        <TextBlock Style="{StaticResource Divider}"/>
+                                                        <TextBox Text="{Binding Score2, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Points}"
+                                                                 AutomationProperties.Name="{Binding Number, StringFormat='Сет {0}, вторая команда'}"/>
+                                                    </StackPanel>
+                                                    <Button Command="{Binding DataContext.RemoveSetCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}" Style="{StaticResource DefaultModernButton}"
+                                                            AutomationProperties.Name="{Binding Number, StringFormat='Удалить сет {0}'}"
+                                                            Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVis}}"
+                                                            HorizontalAlignment="Right" Height="36" Width="36" Padding="0" ToolTip="Удалить сет">
+                                                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE74D;" FontSize="16"/>
+                                                    </Button>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <Border BorderBrush="#E2E8F0" BorderThickness="0,1,0,0" Margin="0,12,0,0" Padding="0,12,0,0"
+                                            Visibility="{Binding HasSets, Converter={StaticResource BoolToVis}}">
+                                        <Grid>
+                                            <TextBlock Text="Всего мячей" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                <TextBlock Text="{Binding TotalScoreLeft}" Width="88" FontSize="18" TextAlignment="Center" FontWeight="SemiBold"/>
+                                                <TextBlock Style="{StaticResource Divider}" FontSize="18"/>
+                                                <TextBlock Text="{Binding TotalScoreRight}" Width="88" FontSize="18" TextAlignment="Center" FontWeight="SemiBold"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ContentControl.Resources>
+                </ContentControl>
+                <Border Style="{StaticResource Panel}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Margin="0,0,12,0">
+                            <TextBlock Text="Место проведения" Style="{StaticResource Caption}"/>
+                            <TextBox Text="{Binding EditContext.Location, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Field}"
+                                     AutomationProperties.Name="Место проведения"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Margin="4,0,8,0">
+                            <TextBlock Text="Судья" Style="{StaticResource Caption}"/>
+                            <TextBox Text="{Binding EditContext.Referee, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource Field}"
+                                     AutomationProperties.Name="Судья"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Margin="8,0,0,0">
+                            <TextBlock Text="MVP матча" Style="{StaticResource Caption}"/>
+                            <ComboBox ItemsSource="{Binding PlayersList}" SelectedItem="{Binding EditContext.Mvp, UpdateSourceTrigger=PropertyChanged}"
+                                      Style="{StaticResource ModernComboBox}" Height="40" IsEditable="True" AutomationProperties.Name="MVP матча">
+                                <ComboBox.Resources>
+                                    <Style TargetType="TextBox">
+                                        <Setter Property="TextAlignment" Value="Left"/>
+                                        <Setter Property="FontWeight" Value="Normal"/>
+                                        <Setter Property="Padding" Value="0"/>
+                                    </Style>
+                                </ComboBox.Resources>
+                            </ComboBox>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <StackPanel Grid.Row="2">
+            <TextBlock Text="{Binding ErrorMessage}" Foreground="#B91C1C" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive">
+                <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                        <Setter Property="Margin" Value="0,0,0,12"/>
+                        <Style.Triggers>
+                            <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </TextBlock.Style>
+            </TextBlock>
+            <DockPanel Margin="0,12,0,0">
+                <Button Command="{Binding OpenCardPreviewCommand}" Style="{StaticResource AddTeamButtonStyle}"
+                        Height="40" Padding="16,0" FontWeight="SemiBold">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xEB9F;" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="Создать карточку матча"/>
+                    </StackPanel>
+                </Button>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Command="{Binding CancelCommand}" Style="{StaticResource DefaultModernButton}" Height="40" IsCancel="True">
+                        <TextBlock>
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Text" Value="Отмена"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsReadOnly}" Value="True"><Setter Property="Text" Value="Закрыть"/></DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Button>
+                    <Button Content="Сохранить статистику" Command="{Binding SaveCommand}" Margin="12,0,0,0" Height="40"
+                            Style="{StaticResource SilentModernButton}" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVis}}"/>
+                </StackPanel>
+            </DockPanel>
         </StackPanel>
     </Grid>
 </Window>

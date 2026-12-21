@@ -31,6 +31,7 @@ internal static class Program
             Run("Результаты: победа, ничья, техническое поражение", Results);
             Run("Изменение счёта: одно уведомление и очистка старого формата", ScoreEditing);
             Run("Удаление сетов не оставляет старый счёт", ClearSets);
+            Run("Детали матча: техпоражение и перенумерация сетов", MatchDetails);
             Run("Швейцарка: полный цикл без повторов", Swiss);
             Run("Швейцарка: нечётный состав и пропуски тура", SwissOdd);
             Run("Швейцарка: возврат из тупика", SwissBacktracking);
@@ -181,6 +182,26 @@ internal static class Program
         Throws<ArgumentException>(() => edit.ApplyChanges());
         Check(m.Team1QuickScore == "1");
     }
+    private static void MatchDetails()
+    {
+        var m = new Match
+        {
+            Team1 = "Сокол", Team2 = "Волна", Status = "Техническое поражение",
+            SetsScore = "3:0", SetsBySet = "21:0;21:0;21:0"
+        };
+        var edit = new SetScoreEditContext(m);
+        Check(edit.IsTechnicalDefeatVisible && edit.TechnicalDefeatTeam == m.Team2);
+        Check(edit.TotalScoreLeft == "63" && edit.TotalScoreRight == "0");
+        var last = edit.SetsList.Last();
+        bool renumbered = false;
+        last.PropertyChanged += (_, e) => renumbered |= e.PropertyName == nameof(SetScore.Number);
+        edit.RemoveSetCommand.Execute(edit.SetsList[0]);
+        Check(renumbered && last.Number == 2 && edit.HeaderScore1 == "2");
+        Check(m.SetsBySet == "21:0;21:0;21:0");
+        edit.CancelTechnicalDefeatCommand.Execute(null);
+        Check(!edit.IsTechnicalDefeatVisible && !edit.HasSets);
+    }
+
     private static void ClearSets()
     {
         var m = new Match { SetsBySet = "25:10", SetsScore = "1:0", Team1QuickScore = "1", Team2QuickScore = "0" };
@@ -420,9 +441,25 @@ internal static class Program
         Check(stats.AvgGoals == 190 && stats.MostProductiveMatch.Contains("100:90"));
         Check(stats.TopMvps.Count == 1 && stats.TopMvps[0].Count == 2 && stats.TopMvps[0].TeamName == t.Teams[0].Name);
         Check(stats.LeaderForm == "W W L W" && stats.LastMatches.Count == 2);
+        Check(stats.TotalBalls == 190 && stats.TotalSets == 15 && stats.StraightWins == 0);
+        var first = stats.LastMatches.Single(row => row.TeamName == t.Teams[0].Name);
+        Check(first.Games == 3 && first.Wins == 2 && first.Losses == 1 && first.PlayedForm == "W W L");
+        Check(first.WinRate == 2d / 3 && stats.MostProductiveMatch.Contains(t.Teams[0].Name));
         Check(calculator.Calculate(t, new ObservableCollection<Match>(), new[] { new ResultRow { Place = 1, TeamName = "Без матчей" } }).LeaderName == "—");
         matches[0].TotalScore = int.MaxValue + ":" + int.MaxValue;
         Check(calculator.Calculate(t, matches, rows).AvgGoals == 4294967294d);
+        var cup = Tournament(10);
+        var games = new ObservableCollection<Match>
+        {
+            new Match { Team1 = cup.Teams[0].Name, Team2 = cup.Teams[9].Name, Status = "Сыгран",
+                SetsScore = "0:2", SetsBySet = "23:25;30:32" },
+            new Match { Team1 = cup.Teams[0].Name, Team2 = "BYE", Status = "Сыгран", SetsScore = "2:0" },
+            new Match { Team1 = cup.Teams[0].Name, Team2 = cup.Teams[9].Name, Status = "Идёт", SetsBySet = "40:42" }
+        };
+        var shortFormat = calculator.Calculate(cup, games, null);
+        Check(shortFormat.LastMatches.Count == 10 && shortFormat.TotalSets == 2 && shortFormat.StraightWins == 1);
+        Check(shortFormat.ClosestSet.Contains("сет 2 · 30:32") && shortFormat.TotalBalls == null);
+        Check(shortFormat.LastMatches.Single(row => row.TeamName == cup.Teams[9].Name).WinRate == 1);
         Check(!new FootballStatisticsCalculator().Calculate(t, matches, rows).IsSupported);
     }
     private static void FailedRemoteDelete()
@@ -717,7 +754,29 @@ internal static class Program
         Run("Окно турнира: индикатор до обращения к хранилищу", TournamentLoading);
         Run("Расписание: счёт в карточке обновляется без повторного открытия", ScheduleCard);
         Run("Главная: ширина карточек и перенос команд", TeamCardLayout);
+        Run("Настройки: выбор города и ручной ввод", TournamentCitySetting);
         SportHubBase.App.Container.Dispose();
+    }
+
+    private static void TournamentCitySetting()
+    {
+        var window = new SportHubBase.TournamentWindow(Guid.NewGuid());
+        try
+        {
+            var tournament = Tournament();
+            tournament.City = "Сочи";
+            var field = (System.Windows.Controls.ComboBox)window.FindName("TournamentCity");
+            field.DataContext = new { CurrentTournament = tournament, AvailableCities = new[] { "Сочи", "Казань" } };
+            field.Measure(new System.Windows.Size(240, 40));
+            field.Arrange(new System.Windows.Rect(0, 0, 240, 40));
+            field.UpdateLayout();
+            Check(field.Text == "Сочи");
+            field.SelectedItem = "Казань";
+            Check(tournament.City == "Казань");
+            field.SetCurrentValue(System.Windows.Controls.ComboBox.TextProperty, "Адлер");
+            Check(tournament.City == "Адлер");
+        }
+        finally { window.Close(); }
     }
 
     private static void TeamCardLayout()

@@ -98,6 +98,14 @@ namespace SportHubBase.Models
             _match = match ?? throw new ArgumentNullException(nameof(match));
             
             _status = _match.Status;
+            _isTechnicalDefeatVisible = _status == "Техническое поражение";
+            if (_isTechnicalDefeatVisible)
+            {
+                // Восстанавливаем выбор без повторного начисления технического счёта.
+                var score = _match.Score;
+                if (score != null && score.Left != score.Right)
+                    _technicalDefeatTeam = score.Left < score.Right ? Team1 : Team2;
+            }
             _referee = _match.Referee;
             _location = _match.Location;
             _mvp = _match.Mvp;
