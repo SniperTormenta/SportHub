@@ -195,6 +195,7 @@
 
 
         <Style x:Key="ModernSearchBox" TargetType="TextBox">
+            <Setter Property="Tag" Value="Название"/>
             <Setter Property="Background" Value="White"/>
             <Setter Property="BorderBrush" Value="#E2E8F0"/>
             <Setter Property="BorderThickness" Value="1"/>
@@ -226,7 +227,7 @@
 
                             <!-- Плейсхолдер -->
                             <TextBlock x:Name="Placeholder"
-                               Text="Название"
+                               Text="{TemplateBinding Tag}"
                                Foreground="#94A3B8"
                                FontSize="14"
                                Margin="44,0,14,0"

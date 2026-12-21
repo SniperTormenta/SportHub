@@ -11,8 +11,19 @@ namespace SportHubBase.View
 {
     public partial class TournamentBracketControl : UserControl
     {
-        private const int WidthCard = 248, Step = 298, Pitch = 132;
-        private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(28, 48, 80));
+        private const int WidthCard = 268, Step = 318, Pitch = 132;
+        private static readonly Brush Ink = Palette("#111418");
+        private static readonly Brush Muted = Palette("#617589");
+        private static readonly Brush Accent = Palette("#137FEC");
+        private static readonly Brush Highlight = Palette("#E0F2FE");
+        private static readonly Brush Divider = Palette("#E2E8F0");
+
+        private static Brush Palette(string hex)
+        {
+            var brush = (SolidColorBrush)new BrushConverter().ConvertFromString(hex);
+            brush.Freeze();
+            return brush;
+        }
 
         public TournamentBracketControl()
         {
@@ -63,7 +74,7 @@ namespace SportHubBase.View
         private void DrawCup(List<PlayoffCard> cards, double top)
         {
             var main = cards.Where(c => !c.Bronze).ToDictionary(c => (c.Column, c.Index));
-            double Center(PlayoffCard c) => top + 36 + Pitch * (c.Index + .5) * Math.Pow(2, c.Column);
+            double Center(PlayoffCard c) => top + 26 + Pitch * (c.Index + .5) * Math.Pow(2, c.Column);
             double bottom = main.Values.Select(Center).DefaultIfEmpty(top).Max() + 66;
             foreach (var c in cards)
             {
@@ -74,22 +85,22 @@ namespace SportHubBase.View
                     double mid = x + WidthCard + 25;
                     Put(new Polyline
                     {
-                        Stroke = new SolidColorBrush(Color.FromRgb(195, 211, 232)), StrokeThickness = 2,
+                        Stroke = Divider, StrokeThickness = 2,
                         Points = new PointCollection { new Point(x + WidthCard, y), new Point(mid, y),
                             new Point(mid, Center(target)), new Point(x + Step, Center(target)) }
                     }, 0, 0);
                 }
                 var panel = new StackPanel();
                 var header = new DockPanel { Height = 28, Margin = new Thickness(12, 0, 12, 0) };
-                var number = Label(c.Number.HasValue ? "№ " + c.Number : "", Brushes.SlateGray);
+                var number = Label(c.Number.HasValue ? "№ " + c.Number : "", Muted);
                 DockPanel.SetDock(number, Dock.Right);
                 header.Children.Add(number);
-                header.Children.Add(Label(c.Title, c.Bronze ? Brushes.SaddleBrown : Brushes.RoyalBlue));
+                header.Children.Add(Label(c.Title, Accent));
                 panel.Children.Add(header);
                 panel.Children.Add(TeamRow(c.Home, c.Left, c.Winner == 1));
                 panel.Children.Add(TeamRow(c.Away, c.Right, c.Winner == 2));
                 Put(new Border { Width = WidthCard, Background = Brushes.White, CornerRadius = new CornerRadius(10),
-                    BorderBrush = new SolidColorBrush(Color.FromRgb(195, 211, 232)), BorderThickness = new Thickness(1),
+                    BorderBrush = Divider, BorderThickness = new Thickness(1),
                     Padding = new Thickness(0, 0, 0, 5), Child = panel }, x, y - 51);
                 Board.Width = Math.Max(Board.Width, x + WidthCard);
                 Board.Height = Math.Max(Board.Height, y + 66);
@@ -98,15 +109,16 @@ namespace SportHubBase.View
 
         private static FrameworkElement TeamRow(string team, string score, bool won)
         {
-            var row = new DockPanel { Height = 34, Background = won ? new SolidColorBrush(Color.FromRgb(232, 249, 242)) : Brushes.White };
-            var points = Label(string.IsNullOrEmpty(score) ? "–" : score, won ? Brushes.SeaGreen : Ink);
+            var row = new DockPanel { Height = 34, Background = won ? Highlight : Brushes.White };
+            var points = Label(string.IsNullOrEmpty(score) ? "–" : score, won ? Accent : Ink);
             points.Width = 40;
             points.TextAlignment = TextAlignment.Center;
             DockPanel.SetDock(points, Dock.Right);
             row.Children.Add(points);
-            var name = Label(team ?? "Участник не определён", team == null ? Brushes.SlateGray : won ? Brushes.DarkGreen : Ink);
+            var name = Label(team ?? "Участник не определён", team == null ? Muted : Ink);
             name.Margin = new Thickness(12, 0, 0, 0);
             name.FontSize = 14;
+            name.FontWeight = won ? FontWeights.Bold : FontWeights.Normal;
             row.Children.Add(name);
             return row;
         }

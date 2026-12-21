@@ -250,6 +250,8 @@ namespace SportHubBase.Models
 
             field = value;
             OnPropertyChanged(propertyName);
+            if (propertyName == nameof(Team1QuickScore) || propertyName == nameof(Team2QuickScore) || propertyName == nameof(SetsScore))
+                OnPropertyChanged(nameof(Score));
             return true;
         }
     }

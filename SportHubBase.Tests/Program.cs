@@ -715,7 +715,43 @@ internal static class Program
         application.InitializeComponent();
         application.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
         Run("Окно турнира: индикатор до обращения к хранилищу", TournamentLoading);
+        Run("Расписание: счёт в карточке обновляется без повторного открытия", ScheduleCard);
+        Run("Главная: ширина карточек и перенос команд", TeamCardLayout);
         SportHubBase.App.Container.Dispose();
+    }
+
+    private static void TeamCardLayout()
+    {
+        var converter = new SportHubBase.Converters.TeamCardWidthConverter();
+        double Cell(double width, int count) =>
+            (double)converter.Convert(new object[] { width, count }, typeof(double), null, null);
+        Check(Cell(792, 4) == 396);
+        Check(Cell(1342, 4) == 335);
+        Check(Cell(1342, 1) == 420);
+        Check(Cell(792, 0) > 0);
+    }
+
+    private static void ScheduleCard()
+    {
+        var window = new SportHubBase.TournamentWindow(Guid.NewGuid());
+        try
+        {
+            var match = new Match { MatchNumber = 1, Team1 = "Сокол", Team2 = "Волна" };
+            var template = (System.Windows.DataTemplate)window.FindResource("ScheduleMatchCard");
+            var card = new System.Windows.Controls.ContentPresenter { Content = match, ContentTemplate = template };
+            card.Measure(new System.Windows.Size(740, double.PositiveInfinity));
+            var score = (System.Windows.Controls.TextBlock)template.FindName("ScoreText", card);
+            Check(score.Text == "—");
+            match.Team1QuickScore = "0";
+            match.Team2QuickScore = "0";
+            Check(score.Text == "0:0");
+            match.SetsScore = "3:1";
+            Check(score.Text == "3:1");
+            match.SetsScore = null;
+            match.Team1QuickScore = null;
+            Check(score.Text == "—");
+        }
+        finally { window.Close(); }
     }
 
     private static void TournamentLoading()

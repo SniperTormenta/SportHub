@@ -326,7 +326,7 @@ namespace SportHubBase.ViewModels
                     string end = CurrentTournament.EndDate.Value.ToString("d MMMM yyyy");
                     return $"{start} – {end}";
                 }
-                return $"{start}\nтурнир продолжается";
+                return $"С {start}";
             }
         }
 
@@ -373,11 +373,11 @@ namespace SportHubBase.ViewModels
                 {
                     // Ищем первое место
                     var leader = rrData.Rows.FirstOrDefault(r => r.Place == 1);
-                    if (leader == null) return "Лидер: —";
+                    if (leader == null) return "—";
 
-                    return $"Лидер: {leader.TeamName} — {leader.Points} очков";
+                    return $"{leader.TeamName} · {leader.Points} очк.";
                 }
-                return "Лидер: —";
+                return "—";
             }
         }
 

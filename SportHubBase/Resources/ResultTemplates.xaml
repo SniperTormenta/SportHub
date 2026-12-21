@@ -392,21 +392,26 @@
     </DataTemplate>
 
     <DataTemplate DataType="{x:Type data:MultiStageResultsData}">
-        <TabControl SelectedIndex="{Binding SectionIndex, Mode=TwoWay}" Background="White" BorderThickness="0" Padding="0,12,0,0" FontSize="14">
+        <TabControl ItemContainerStyle="{DynamicResource TailwindTabItem}" SelectedIndex="{Binding SectionIndex, Mode=TwoWay}" Background="White" BorderThickness="0" Padding="0,12,0,0" FontSize="14">
             <TabControl.Resources>
-                <Style TargetType="TabItem">
+                <Style x:Key="ResultChoice" TargetType="TabItem">
+                    <Setter Property="Cursor" Value="Hand"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
                     <Setter Property="Padding" Value="18,9"/>
-                    <Setter Property="Foreground" Value="#52647C"/>
+                    <Setter Property="Foreground" Value="#617589"/>
                     <Setter Property="Template">
                         <Setter.Value>
                             <ControlTemplate TargetType="TabItem">
-                                <Border x:Name="Pill" Padding="{TemplateBinding Padding}" Margin="0,0,6,0" CornerRadius="8" Background="#EDF2F8">
+                                <Border x:Name="Pill" Padding="{TemplateBinding Padding}" Margin="0,0,6,0" CornerRadius="8" Background="#F8FAFC">
                                     <ContentPresenter ContentSource="Header"/>
                                 </Border>
                                 <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="Pill" Property="Background" Value="#EFF6FF"/>
+                                    </Trigger>
                                     <Trigger Property="IsSelected" Value="True">
-                                        <Setter TargetName="Pill" Property="Background" Value="#204DB2"/>
-                                        <Setter Property="Foreground" Value="White"/>
+                                        <Setter TargetName="Pill" Property="Background" Value="#E0F2FE"/>
+                                        <Setter Property="Foreground" Value="#137FEC"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -415,7 +420,7 @@
                 </Style>
             </TabControl.Resources>
             <TabItem Header="Плей-офф">
-                <TabControl ItemsSource="{Binding Cups}" SelectedIndex="{Binding CupIndex, Mode=TwoWay}"
+                <TabControl ItemContainerStyle="{StaticResource ResultChoice}" ItemsSource="{Binding Cups}" SelectedIndex="{Binding CupIndex, Mode=TwoWay}"
                             BorderThickness="0" Background="White" Padding="0,14,0,0">
                     <TabControl.ItemTemplate>
                         <DataTemplate><TextBlock Text="{Binding Key}" FontWeight="SemiBold"/></DataTemplate>
@@ -426,15 +431,15 @@
                 </TabControl>
             </TabItem>
             <TabItem Header="Таблицы групп">
-                <TabControl ItemsSource="{Binding Groups}" SelectedIndex="{Binding GroupIndex, Mode=TwoWay}" Background="White" BorderThickness="0" Padding="0,14,0,0">
+                <TabControl ItemContainerStyle="{StaticResource ResultChoice}" ItemsSource="{Binding Groups}" SelectedIndex="{Binding GroupIndex, Mode=TwoWay}" Background="White" BorderThickness="0" Padding="0,14,0,0">
                     <TabControl.ItemTemplate>
                         <DataTemplate><TextBlock Text="{Binding Key}"/></DataTemplate>
                     </TabControl.ItemTemplate>
                     <TabControl.ContentTemplate>
                         <DataTemplate>
                             <DataGrid ItemsSource="{Binding Value.Rows}" AutoGenerateColumns="False" IsReadOnly="True"
-                                      HeadersVisibility="Column" GridLinesVisibility="None" BorderThickness="0"
-                                      RowHeight="48" RowBackground="White" Background="White" AlternatingRowBackground="#F8FAFD" Foreground="#203557" CanUserSortColumns="False">
+                                      HeadersVisibility="Column" GridLinesVisibility="None" BorderThickness="1" BorderBrush="#E2E8F0" CanUserReorderColumns="False"
+                                      RowHeight="48" RowBackground="White" Background="White" AlternatingRowBackground="#F8FAFC" Foreground="#111418" CanUserSortColumns="False">
                                 <DataGrid.Resources>
                                     <Style TargetType="TextBlock">
                                         <Setter Property="VerticalAlignment" Value="Center"/>
@@ -444,8 +449,8 @@
                                 </DataGrid.Resources>
                                 <DataGrid.ColumnHeaderStyle>
                                     <Style TargetType="DataGridColumnHeader">
-                                        <Setter Property="Background" Value="#EFF4FB"/>
-                                        <Setter Property="Foreground" Value="#304567"/>
+                                        <Setter Property="Background" Value="#F3F4F6"/>
+                                        <Setter Property="Foreground" Value="#617589"/>
                                         <Setter Property="FontWeight" Value="SemiBold"/>
                                         <Setter Property="Padding" Value="10,12"/>
                                     </Style>
@@ -455,7 +460,7 @@
                                     <DataGridTextColumn Header="Команда" Width="290" Binding="{Binding TeamName}" />
                                     <DataGridTextColumn Header="Победы" Width="100" Binding="{Binding Wins}" />
                                     <DataGridTextColumn Header="Ничьи" Width="100" Binding="{Binding Draws}" />
-                                    <DataGridTextColumn Header="Поражения" Width="130" Binding="{Binding Losses}" />
+                                    <DataGridTextColumn Header="Поражения" Width="146" Binding="{Binding Losses}" />
                                     <DataGridTextColumn Header="Очки" Width="100" Binding="{Binding Points}" />
                                 </DataGrid.Columns>
                             </DataGrid>
@@ -464,13 +469,32 @@
                 </TabControl>
             </TabItem>
             <TabItem Header="Итоговые места">
-                <StackPanel Margin="16">
+                <StackPanel Margin="0,14,0,0" Width="600">
+                    <TextBlock Text="Места появятся после решающих матчей." Foreground="#617589" Margin="16">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Placements.Count}" Value="0">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <ItemsControl ItemsSource="{Binding Placements}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Margin="0,4">
-                                    <Run Text="{Binding Place, Mode=OneWay}"/><Run Text=". "/><Run Text="{Binding TeamName, Mode=OneWay}"/>
-                                </TextBlock>
+                                <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="12,10">
+                                    <DockPanel>
+                                        <Border Background="#E0F2FE" Width="36" Height="32" CornerRadius="8" Margin="0,0,16,0">
+                                            <TextBlock Text="{Binding Place}" Foreground="#137FEC" FontWeight="Bold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="{Binding TeamName}" Foreground="#111418" FontSize="15"
+                                                   FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                    </DockPanel>
+                                </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

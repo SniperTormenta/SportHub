@@ -274,6 +274,7 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="Converters\StringEqualityConverter.cs" />
+    <Compile Include="Converters\TeamCardWidthConverter.cs" />
     <Compile Include="Converters\ResultCellBackgroundConverter.cs" />
     <Compile Include="Converters\IsSelfCellConverter.cs" />
     <Compile Include="Converters\ProgressConverter.cs" />

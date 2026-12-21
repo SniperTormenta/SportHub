@@ -1,7 +1,7 @@
 <UserControl x:Class="SportHubBase.View.TournamentBracketControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <Border Background="White" BorderBrush="#E1E8F2" BorderThickness="1" CornerRadius="14" Padding="20">
+    <Border Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="14" Padding="20">
         <Canvas x:Name="Board" MinWidth="420" MinHeight="64"/>
     </Border>
 </UserControl>
